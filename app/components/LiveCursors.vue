@@ -59,7 +59,7 @@ let releaseLease: (() => void) | undefined
 const connected = ref(false)
 
 const visibleCursors = computed(() => {
-  void tick.value
+  unref(tick)
   if (!showCursors.value) return []
   const now = Date.now()
   return [...cursors.value.values()]
@@ -69,7 +69,7 @@ const visibleCursors = computed(() => {
 
 // the status bar badge: everyone active anywhere on the site, plus you
 watchEffect(() => {
-  void tick.value
+  unref(tick)
   const now = Date.now()
   const live = [...cursors.value.values()].filter((c) => now - c.seen < 15000)
   count.value = connected.value ? live.length + 1 : 0

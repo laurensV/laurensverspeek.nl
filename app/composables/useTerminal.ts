@@ -27,9 +27,6 @@ export type { TerminalLine } from '~/utils/terminal/types'
 let lineId = 0
 // tmux-style pane ids stay unique across splits for the whole visit
 let paneIdCounter = 1
-// the page title saved before the terminal started reflecting commands into it;
-// module-scoped so the run-instance and the close-instance share it
-let savedTitle: string | null = null
 
 // Game state lives at module scope: only ever touched client-side,
 // and shared by every useTerminal() caller.
@@ -46,6 +43,9 @@ const activeGameName = ref('game')
  */
 export function useTerminal() {
   const isOpen = useState(STATE_KEYS.terminalOpen, () => false)
+  // the last command, reflected in the browser tab by plugins/terminalTab.client.ts
+  // until the terminal closes
+  const tabCommand = useState<string | null>(STATE_KEYS.terminalCommand, () => null)
   const lines = useState<TerminalLine[]>(STATE_KEYS.terminalLines, () => [])
   const history = useState<string[]>(STATE_KEYS.terminalHistory, () => [])
 
@@ -129,25 +129,12 @@ export function useTerminal() {
     if (!lines.value.length) greet()
     isOpen.value = true
   }
-  // reflect the running command in the browser tab; restore the page's own
-  // title when the terminal closes
-  const reflectTitle = (command: string) => {
-    if (!import.meta.client) return
-    if (savedTitle === null) savedTitle = document.title
-    document.title = `~ ${command} — ${profile.domain}`
-  }
-  const restoreTitle = () => {
-    if (import.meta.client && savedTitle !== null) {
-      document.title = savedTitle
-      savedTitle = null
-    }
-  }
 
   const close = () => {
     activeGame.value?.stop()
     activeGame.value = null
     isOpen.value = false
-    restoreTitle()
+    tabCommand.value = null
   }
   const toggle = () => (isOpen.value ? close() : open())
 
@@ -336,7 +323,7 @@ export function useTerminal() {
       return false
     }
     trackEvent(analyticsEvents.terminalCommand(name))
-    reflectTitle(name.toLowerCase())
+    tabCommand.value = name.toLowerCase()
 
     if (!pipeStages.length && !redirectFile && !toClipboard && !toPager) {
       const outcome = command.exec(args)

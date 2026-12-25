@@ -51,15 +51,13 @@ import { LIFE_PATTERNS, type LifePattern } from '~/utils/lifePatterns'
 definePageMeta({ breadcrumb: false })
 
 const ogImage = `${SITE_URL}/og/life.png`
-useHead({ title: "Conway's Game of Life — Laurens Verspeek" })
+useHead({ title: "Conway's Game of Life — Laurens Verspeek", meta: [{ name: 'twitter:image', content: ogImage }] })
 useSeoMeta({
   description: "A full-page, playable Conway's Game of Life — draw cells and watch them evolve.",
   ogTitle: "Conway's Game of Life",
   ogDescription: "A full-page, playable cellular automaton — draw cells and watch them evolve.",
   ogUrl: `${SITE_URL}/life`,
-  ogImage,
-  twitterCard: 'summary_large_image',
-  twitterImage: ogImage
+  ogImage
 })
 // this full-viewport page opts out of the visible breadcrumb strip, but still
 // emits the BreadcrumbList structured data every other content page carries

@@ -28,16 +28,22 @@ export interface SeoOptions {
 export function useSeo(opts: SeoOptions) {
   const socialTitle = opts.ogTitle ?? opts.title.replace(/\s*[—–-]\s*Laurens Verspeek\s*$/, '')
   const image = opts.image ?? `${SITE_URL}/og/default.png`
-  useHead({ title: opts.title })
+  useHead({
+    title: opts.title,
+    // plain meta tags: useSeoMeta deprecates its twitter* keys, but without these
+    // the site-wide twitter defaults in nuxt.config.ts would win on every page
+    meta: [
+      { name: 'twitter:title', content: socialTitle },
+      { name: 'twitter:description', content: opts.description },
+      { name: 'twitter:image', content: image }
+    ]
+  })
   useSeoMeta({
     description: opts.description,
     ogTitle: socialTitle,
     ogDescription: opts.description,
     ogType: opts.type ?? 'website',
     ogUrl: `${SITE_URL}${opts.path}`,
-    ogImage: image,
-    twitterTitle: socialTitle,
-    twitterDescription: opts.description,
-    twitterImage: image
+    ogImage: image
   })
 }

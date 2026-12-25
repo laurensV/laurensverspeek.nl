@@ -15,7 +15,7 @@ export function useAnchorHighlight() {
     if (!el) return
     el.classList.remove('is-anchor-target')
     // restart the animation even when re-targeting the same element
-    void el.offsetWidth
+    el.getBoundingClientRect()
     el.classList.add('is-anchor-target')
     clearTimeout(clearTimer)
     clearTimer = setTimeout(() => el.classList.remove('is-anchor-target'), 2000)

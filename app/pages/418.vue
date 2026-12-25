@@ -37,14 +37,12 @@ import { useEventListener } from '@vueuse/core'
 import { teapotPoints, renderTeapot } from '~/utils/teapot'
 
 const ogImage = `${SITE_URL}/og/page-418.png`
-useHead({ title: "418 I'm a teapot — Laurens Verspeek" })
+useHead({ title: "418 I'm a teapot — Laurens Verspeek", meta: [{ name: 'twitter:image', content: ogImage }] })
 useSeoMeta({
   description: "RFC 2324, faithfully implemented: an interactive ASCII teapot. Coffee will not be brewed.",
   ogTitle: "418 — I'm a teapot",
   ogUrl: `${SITE_URL}/418`,
-  ogImage,
-  twitterCard: 'summary_large_image',
-  twitterImage: ogImage
+  ogImage
 })
 
 const points = teapotPoints()

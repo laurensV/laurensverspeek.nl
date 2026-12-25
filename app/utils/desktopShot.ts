@@ -46,7 +46,7 @@ const seededWidths = (seed: string, count: number): number[] => {
   })
 }
 
-function drawWallpaper(c: CanvasRenderingContext2D, w: number, h: number, name: string, accent: string) {
+function drawWallpaper(c: CanvasRenderingContext2D, w: number, h: number, name: string) {
   // base: the dark scheme every wallpaper sits on
   c.fillStyle = '#0c0c10'
   c.fillRect(0, 0, w, h)
@@ -107,7 +107,6 @@ function drawWallpaper(c: CanvasRenderingContext2D, w: number, h: number, name: 
   c.fillRect(0, 0, w, h)
   c.fillStyle = glow
   c.fillRect(0, 0, w, h)
-  void accent
 }
 
 function drawIcons(c: CanvasRenderingContext2D, labels: string[], accent: string) {
@@ -248,7 +247,7 @@ export async function renderDesktopShot(options: ShotOptions): Promise<string> {
   const sx = OUT_W / viewport.width
   const sy = outH / viewport.height
 
-  drawWallpaper(c, OUT_W, outH, options.wallpaper, options.accent)
+  drawWallpaper(c, OUT_W, outH, options.wallpaper)
   // a custom (Paint) wallpaper is a data URL — draw the real thing
   if (options.wallpaper === 'your masterpiece' && options.customWallpaper) {
     await new Promise<void>((resolve) => {

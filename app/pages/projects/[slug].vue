@@ -101,7 +101,7 @@ const route = useRoute()
 
 const index = projects.findIndex((p) => p.slug === route.params.slug)
 if (index === -1) {
-  throw createError({ statusCode: 404, statusMessage: 'Project not found', fatal: true })
+  throw createError({ status: 404, statusText: 'Project not found', fatal: true })
 }
 
 const project = projects[index]!

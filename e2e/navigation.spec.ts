@@ -417,14 +417,22 @@ test('the status bar shows a live clock', async ({ page }) => {
   await expect(page.locator('.status-clock')).toHaveText(/\d{1,2}:\d{2}/)
 })
 
-test('the tab favicon flips to a prompt block while the terminal is open', async ({ page }) => {
+test('the browser tab shows a prompt block and the last command while the terminal is open', async ({ page }) => {
   await page.goto('/')
   await page.locator('.hero-name').waitFor()
+  const title = await page.title()
   const icon = page.locator('link[rel="icon"][type="image/svg+xml"]')
   await pressTerminalKey(page)
   await expect(icon).toHaveAttribute('href', /^data:image\/svg\+xml/)
+  // switching theme updates the head (theme-color); icon and title must survive it
+  await page.fill('#terminal-input', 'theme light')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /255, 255, 255|#ffffff/)
+  await expect(icon).toHaveAttribute('href', /^data:image\/svg\+xml/)
+  await expect(page).toHaveTitle(/^~ theme — /)
   await page.keyboard.press('Escape')
   await expect(icon).toHaveAttribute('href', /favicon\.svg$/)
+  await expect(page).toHaveTitle(title)
 })
 
 test('theme-color meta follows the active theme', async ({ page }) => {

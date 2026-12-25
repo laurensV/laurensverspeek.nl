@@ -240,7 +240,8 @@ export default defineNuxtConfig({
       ],
       link: [
         // SVG favicon (the >_ mark) for modern browsers; .ico as the fallback
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        // (keyed: plugins/terminalTab.client.ts swaps it while the terminal is open)
+        { key: 'favicon', rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
         // let feed readers and browsers discover the RSS feed automatically
         { rel: 'alternate', type: 'application/rss+xml', title: 'laurensverspeek.nl — blog', href: '/rss.xml' },

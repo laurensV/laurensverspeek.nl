@@ -76,7 +76,7 @@ export function usePet() {
 
   // the minute tick (now) keeps the balance fresh while games are being played
   const earned = computed(() => {
-    void now.value
+    unref(now)
     return import.meta.client ? coinsEarned(readScores()) : 0
   })
   const coins = computed(() => Math.max(0, earned.value - wallet.value.spent))

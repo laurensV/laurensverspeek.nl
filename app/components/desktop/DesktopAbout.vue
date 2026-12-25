@@ -38,7 +38,7 @@ const uptime = computed(() => {
 
 const specs = computed(() => {
   // `now` keeps this fresh if storage changes while the window sits open
-  void now.value
+  unref(now)
   if (!import.meta.client) return { display: '—', browser: '—', storage: '—' }
   let bytes = 0
   try {

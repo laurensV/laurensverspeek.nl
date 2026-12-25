@@ -71,7 +71,6 @@
 <script setup lang="ts">
 import { tagHue } from '~/utils/tagHue'
 import { readingTimeMinutes } from '~/utils/readingTime'
-import type { MinimarkRoot } from '~/utils/terminalMarkdown'
 
 const route = useRoute()
 
@@ -97,7 +96,7 @@ const { overrideFor } = useBlogOverrides()
 const override = computed(() => overrideFor(slugParam))
 
 if (!post.value) {
-  throw createError({ statusCode: 404, statusMessage: 'Post not found', fatal: true })
+  throw createError({ status: 404, statusText: 'Post not found', fatal: true })
 }
 
 const { data: surround } = await useAsyncData(`blog-surround-${slugParam}`, () =>
@@ -144,7 +143,7 @@ useJsonLd(() => ({
   mainEntityOfPage: `${SITE_URL}${post.value?.path}`
 }))
 
-const readingTime = computed(() => readingTimeMinutes(post.value?.body as MinimarkRoot | undefined))
+const readingTime = computed(() => readingTimeMinutes(post.value?.body))
 
 // share: the native sheet where it exists, otherwise copy the url
 const { copied: shared, copy } = useCopyFlag()
