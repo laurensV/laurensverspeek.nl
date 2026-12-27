@@ -96,15 +96,22 @@ test('the hero canvas has a pointer trail overlay (skipped under reduced motion)
   await page.locator('.hero-name').waitFor()
   const trail = page.locator('.hero-life-trail')
   await expect(trail).toBeAttached()
-  // moving the pointer over the hero paints trail sparks onto the overlay canvas
+  // moving the pointer over the hero paints trail sparks onto the overlay canvas.
+  // They fade within a third of a second, so watch every frame during the moves
+  // instead of looking once afterwards, which is too late on a slow machine
+  const watching = trail.evaluate((el: HTMLCanvasElement) => new Promise<boolean>((resolve) => {
+    const until = performance.now() + 5000
+    const look = () => {
+      const data = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data
+      for (let i = 3; i < data.length; i += 4) if (data[i]! > 0) return resolve(true)
+      if (performance.now() > until) return resolve(false)
+      requestAnimationFrame(look)
+    }
+    look()
+  }))
   await page.locator('.hero-life').hover({ position: { x: 80, y: 80 } })
-  await page.mouse.move(140, 140, { steps: 8 })
-  await page.waitForTimeout(120)
-  const painted = await trail.evaluate((el: HTMLCanvasElement) => {
-    const data = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data
-    for (let i = 3; i < data.length; i += 4) if (data[i]! > 0) return true
-    return false
-  })
+  for (let i = 0; i < 5; i++) await page.mouse.move(140 + i * 20, 140, { steps: 8 })
+  const painted = await watching
   expect(painted).toBe(true)
 })
 

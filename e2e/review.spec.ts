@@ -90,6 +90,8 @@ test('the mobile menu lets go of the page after Back and when the window gets wi
   await open()
   await page.locator('.mobile-link', { hasText: 'blog' }).click()
   await page.waitForURL('**/blog')
+  // it fades out first, and is no longer the open menu while it does
+  await expect(page.locator('.mobile-menu')).toHaveCount(0)
   await open()
   await page.goBack()
   await page.waitForURL('**/projects')
