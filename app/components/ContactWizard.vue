@@ -3,7 +3,7 @@
     <TuiFrame />
     <div class="contact-titlebar">
       <span class="dot dot-r" /><span class="dot dot-y" /><span class="dot dot-g" />
-      <span class="contact-title">{{ name }}@{{ profile.domain }}: ~/contact</span>
+      <span class="contact-title">{{ mounted ? name : 'visitor' }}@{{ profile.domain }}: ~/contact</span>
     </div>
 
     <div ref="bodyRef" class="contact-body">
@@ -62,10 +62,13 @@
 </template>
 
 <script setup lang="ts">
+import { useMounted } from '@vueuse/core'
 import { profile } from '~/data/profile'
 import { writeClipboard } from '~/utils/clipboard'
 
 const { name } = useIdentity()
+// the prerendered page doesn't know this visitor's name yet
+const mounted = useMounted()
 
 // A terminal-style contact wizard. Composes a mailto: locally — no backend, no tracking.
 

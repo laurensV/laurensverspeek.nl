@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener, usePreferredReducedMotion } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 
 // A developer crosshair that tracks the cursor across the hero, with a live
 // coordinate readout — mouse only, and off entirely for reduced-motion.
@@ -22,9 +22,9 @@ const root = ref<HTMLElement>()
 const x = ref(0)
 const y = ref(0)
 const active = ref(false)
-const reducedMotion = usePreferredReducedMotion()
+const reducedMotion = useReducedMotion()
 
-const enabled = computed(() => reducedMotion.value !== 'reduce')
+const enabled = computed(() => !reducedMotion.value)
 
 const parent = () => root.value?.parentElement ?? undefined
 

@@ -8,7 +8,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener, useWindowSize, usePreferredReducedMotion } from '@vueuse/core'
+import { useEventListener, useWindowSize } from '@vueuse/core'
 
 // The Konami code easter egg: confetti + a short site-wide hue party.
 
@@ -29,7 +29,6 @@ interface Confetto {
 const active = useState(STATE_KEYS.fxParty, () => false)
 const canvasRef = ref<HTMLCanvasElement>()
 const { width, height } = useWindowSize()
-const reducedMotion = usePreferredReducedMotion()
 
 let progress = 0
 let confetti: Confetto[] = []
@@ -65,7 +64,7 @@ const begin = () => {
     canvas.height = height.value
 
     const colors = confettiColors()
-    confetti = Array.from({ length: reducedMotion.value === 'reduce' ? 0 : 180 }, () => ({
+    confetti = Array.from({ length: prefersReducedMotion() ? 0 : 180 }, () => ({
       x: Math.random() * width.value,
       y: -20 - Math.random() * height.value * 0.5,
       vx: (Math.random() - 0.5) * 2.5,

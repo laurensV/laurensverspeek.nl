@@ -31,6 +31,8 @@ onMounted(() => {
   watch(reduced, (r) => {
     clearInterval(timer)
     timer = undefined
+    // an earth that stands still shows the side the visitor is on
+    if (r) spin.value = (markers.value.find((marker) => marker.self)?.lon ?? 0) * Math.PI / 180
     // hidden tabs skip the spin (each step rebuilds the whole ASCII sphere)
     if (!r) timer = setInterval(() => { if (!document.hidden) spin.value += 0.08 }, 90)
   }, { immediate: true })

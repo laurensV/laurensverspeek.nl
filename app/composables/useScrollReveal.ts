@@ -1,4 +1,4 @@
-import { useIntersectionObserver, usePreferredReducedMotion } from '@vueuse/core'
+import { useIntersectionObserver } from '@vueuse/core'
 
 /**
  * Adds `.is-revealed` to the element once it scrolls into view.
@@ -6,10 +6,9 @@ import { useIntersectionObserver, usePreferredReducedMotion } from '@vueuse/core
  */
 export function useScrollReveal(target: Ref<HTMLElement | null | undefined>) {
   const revealed = ref(false)
-  const reducedMotion = usePreferredReducedMotion()
 
   onMounted(() => {
-    if (reducedMotion.value === 'reduce') {
+    if (prefersReducedMotion()) {
       revealed.value = true
       return
     }
@@ -21,7 +20,9 @@ export function useScrollReveal(target: Ref<HTMLElement | null | undefined>) {
           stop()
         }
       },
-      { threshold: 0.15 }
+      // as soon as it is 40px into the screen, and not as a share of the block:
+      // 15% of a tall block may be more than a small screen can ever show
+      { threshold: 0, rootMargin: '0px 0px -40px 0px' }
     )
   })
 

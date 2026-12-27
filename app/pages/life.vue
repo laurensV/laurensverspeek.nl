@@ -37,14 +37,13 @@
         @contextmenu.prevent
       />
       <p class="life-hint is-family-code">
-        <template v-if="reducedMotion === 'reduce'">reduced motion — press ▶ play or ⏭ step · </template>drag to draw · shift or right-click to erase
+        <template v-if="calm">reduced motion — press ▶ play or ⏭ step · </template>drag to draw · shift or right-click to erase
       </p>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { usePreferredReducedMotion } from '@vueuse/core'
 import { LIFE_PATTERNS, type LifePattern } from '~/utils/lifePatterns'
 
 // full-viewport app page: the pwd breadcrumb strip would eat into the board
@@ -70,8 +69,13 @@ const canvasRef = ref<HTMLCanvasElement>()
 
 // respect reduced motion: start paused so nothing moves until the visitor
 // presses play or step (the loop is opt-in via alwaysAnimate in useLifeBoard)
-const reducedMotion = usePreferredReducedMotion()
-const running = ref(reducedMotion.value !== 'reduce')
+// (decided after mounting: the prerendered page can't know, and must match first)
+const calm = ref(false)
+const running = ref(true)
+onMounted(() => {
+  calm.value = prefersReducedMotion()
+  running.value = !calm.value
+})
 const fps = ref(12)
 const generation = ref(0)
 const painting = ref(false)

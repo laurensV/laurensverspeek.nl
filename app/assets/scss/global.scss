@@ -343,6 +343,12 @@ kbd {
     opacity: 1;
     transform: none;
   }
+
+  // on paper there is no scrolling into view
+  @media print {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 // Route transitions — a terminal "repaint": the outgoing view drops away while

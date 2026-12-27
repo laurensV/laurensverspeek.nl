@@ -24,7 +24,6 @@
 </template>
 
 <script setup lang="ts">
-import { usePreferredReducedMotion } from '@vueuse/core'
 import { LIFE_PATTERNS } from '~/utils/lifePatterns'
 
 // A compact Game of Life window for lvOS. All the grid/canvas mechanics live in
@@ -34,8 +33,7 @@ const CELL = 11
 const wrapRef = ref<HTMLElement>()
 const canvasRef = ref<HTMLCanvasElement>()
 
-const reducedMotion = usePreferredReducedMotion()
-const running = ref(reducedMotion.value !== 'reduce')
+const running = ref(!prefersReducedMotion())
 const generation = ref(0)
 const painting = ref(false)
 

@@ -1,4 +1,4 @@
-import { usePreferredReducedMotion, tryOnScopeDispose } from '@vueuse/core'
+import { tryOnScopeDispose } from '@vueuse/core'
 
 interface TypewriterOptions {
   typeMs?: number
@@ -14,7 +14,6 @@ export function useTypewriter(words: string[], options: TypewriterOptions = {}) 
   const { typeMs = 70, eraseMs = 35, holdMs = 2000 } = options
 
   const text = ref('')
-  const reducedMotion = usePreferredReducedMotion()
 
   let wordIndex = 0
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -51,7 +50,7 @@ export function useTypewriter(words: string[], options: TypewriterOptions = {}) 
   }
 
   onMounted(() => {
-    if (reducedMotion.value === 'reduce') swap()
+    if (prefersReducedMotion()) swap()
     else type(1)
   })
 
