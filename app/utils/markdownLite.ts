@@ -1,7 +1,7 @@
 // A deliberately tiny markdown renderer for blog posts the visitor edited in
 // the terminal (vim blog/<slug>.md). Every piece of source text is HTML-
 // escaped BEFORE any tags are added, and link hrefs are restricted to
-// http(s)/relative — so the output is authored markup over inert text, never
+// http(s)/mailto/relative — so the output is authored markup over inert text, never
 // raw user HTML.
 
 import { escapeHtml } from '~/utils/escapeHtml'
@@ -31,16 +31,20 @@ export function parseTagList(value: string | undefined): string[] {
 
 const safeHref = (href: string): string => {
   const trimmed = href.trim()
-  if (/^(https?:)?\/\//i.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed
+  if (/^(https?:)?\/\//i.test(trimmed) || /^mailto:/i.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed
   return '#'
 }
 
 /** Inline markdown over ALREADY-ESCAPED text: code, bold, italic, links. */
 const renderInline = (escaped: string): string =>
+  // code spans are literal: only the text around them gets the other rules
+  escaped.split(/(`[^`]+`)/).map((part, i) =>
+    i % 2 ? `<code>${part.slice(1, -1)}</code>` : renderText(part)).join('')
+
+const renderText = (escaped: string): string =>
   escaped
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, href: string) =>
-      `<a href="${escapeHtml(safeHref(href))}" target="_blank" rel="noopener">${label}</a>`)
+      `<a href="${safeHref(href)}" target="_blank" rel="noopener">${label}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
 
@@ -61,7 +65,7 @@ export function renderMarkdownLite(source: string): string {
   const flushList = () => {
     if (list) {
       const tag = list.ordered ? 'ol' : 'ul'
-      out.push(`<${tag}>${list.items.map((item) => `<li>${item}</li>`).join('')}</${tag}>`)
+      out.push(`<${tag}>${list.items.map((item) => `<li>${renderInline(escapeHtml(item))}</li>`).join('')}</${tag}>`)
       list = null
     }
   }
@@ -99,7 +103,7 @@ export function renderMarkdownLite(source: string): string {
         flushList()
         list = { ordered, items: [] }
       }
-      list.items.push(renderInline(escapeHtml(item[2]!)))
+      list.items.push(item[2]!)
       continue
     }
     const quote = /^>\s?(.*)$/.exec(line)
@@ -120,7 +124,10 @@ export function renderMarkdownLite(source: string): string {
       flushList()
       continue
     }
-    paragraph.push(line.trim())
+    // an indented or plain line right under a list item continues that item
+    const lastItem = list?.items.pop()
+    if (list && lastItem !== undefined) list.items.push(`${lastItem} ${line.trim()}`)
+    else paragraph.push(line.trim())
   }
   if (code) out.push(`<pre><code>${escapeHtml(code.lines.join('\n'))}</code></pre>`)
   flushParagraph()

@@ -70,4 +70,17 @@ describe('renderMarkdownLite', () => {
     const html = renderMarkdownLite('```\n<b>not bold</b>\n```')
     expect(html).toContain('&lt;b&gt;not bold&lt;/b&gt;')
   })
+
+  it('escapes a link address once', () => {
+    expect(renderMarkdownLite('[x](https://a.b/?a=1&b=2)')).toContain('href="https://a.b/?a=1&amp;b=2"')
+    expect(renderMarkdownLite('[m](mailto:a@b.c)')).toContain('href="mailto:a@b.c"')
+  })
+
+  it('leaves code spans literal', () => {
+    expect(renderMarkdownLite('`a*b*c` and *d*')).toBe('<p><code>a*b*c</code> and <em>d</em></p>')
+  })
+
+  it('keeps a wrapped list item in its list', () => {
+    expect(renderMarkdownLite('- a\n- b\n  more')).toBe('<ul><li>a</li><li>b more</li></ul>')
+  })
 })
