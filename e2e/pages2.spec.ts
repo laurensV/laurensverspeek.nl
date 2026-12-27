@@ -49,9 +49,14 @@ test('the service worker precaches the no-uplink offline fallback', async ({ pag
   const offline = await request.get('/offline')
   expect(await offline.text()).toContain('no uplink')
   const sw = await (await request.get('/sw.js')).text()
-  expect(sw).toContain('PrecacheFallbackPlugin')
-  expect(sw).toContain('fallbackURL:"/offline"')
-  expect(sw).toMatch(/\{url:"offline",revision/)
+  expect(sw).toMatch(/fallbackURL:["'`]\/offline["'`]/)
+  expect(sw).toMatch(/\{url:["'`]offline["'`],revision/)
+  // Nuxt Content's SQLite engine, for client-side queries offline
+  expect(sw).toMatch(/url:["'`]_nuxt\/sqlite3[^"'`]*\.wasm["'`]/)
+  // the time machine's fetch listener has to be registered before Workbox's
+  const timeMachine = sw.search(/importScripts\(["'`]\/sw-timemachine\.js["'`]\)/)
+  expect(timeMachine).toBeGreaterThan(-1)
+  expect(timeMachine).toBeLessThan(sw.indexOf('skipWaiting()'))
   // and the worker actually installs + takes control on a real visit
   await page.goto('/')
   await page.locator('.hero-name').waitFor()
@@ -183,13 +188,17 @@ test('project cards support arrow-key navigation', async ({ page }) => {
   expect(focusedIndex).toBeGreaterThan(1)
 })
 
-test('the web manifest advertises app shortcuts', async ({ request }) => {
+test('the web manifest advertises shortcuts, screenshots and the share target', async ({ page, request }) => {
   const res = await request.get('/manifest.webmanifest')
   expect(res.ok()).toBeTruthy()
   const manifest = await res.json()
   const urls = (manifest.shortcuts ?? []).map((s: { url: string }) => s.url)
   expect(urls).toContain('/blog')
   expect(urls).toContain('/desktop')
+  expect(manifest.screenshots).toHaveLength(2)
+  expect(manifest.share_target.action).toBe('/desktop')
+  await page.goto('/')
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
 })
 
 test('contact shows a live local-time badge once hydrated', async ({ page }) => {

@@ -3,7 +3,7 @@
  * lvOS Time Machine — service-worker half.
  *
  * This file is IMPORTED into the site's existing Workbox service worker
- * (nuxt.config.ts → pwa.workbox.importScripts), so there is only ever one SW
+ * (app/sw.ts, as its first statement), so there is only ever one SW
  * controlling the origin. It stays completely dormant during normal browsing:
  * the fetch listener returns without touching the event unless you are actively
  * "time-travelling", so the PWA's offline behaviour is untouched.
@@ -22,8 +22,9 @@ const cdnUrl = (sha, path) => `https://cdn.jsdelivr.net/gh/${TM_REPO}@${sha}${pa
 
 // current travel target, or null when in the present. Kept in memory for a
 // synchronous fetch-handler decision, and mirrored to a cache so it survives the
-// SW being killed and restarted mid-visit.
-let TM = null
+// SW being killed and restarted mid-visit. (The minified worker shares this
+// global scope, so no one- or two-letter names in this file.)
+let tmTarget = null
 
 const TM_STATE_CACHE = 'tm-state'
 const TM_STATE_KEY = 'https://time-machine.local/state'
@@ -45,7 +46,7 @@ async function tmRestore() {
   try {
     const cache = await caches.open(TM_STATE_CACHE)
     const res = await cache.match(TM_STATE_KEY)
-    if (res) TM = await res.json()
+    if (res) tmTarget = await res.json()
   } catch {}
 }
 // best-effort restore on (re)start; a fetch that races ahead of this simply
@@ -217,7 +218,7 @@ async function tmServe(request, url, state) {
 }
 
 async function tmExit() {
-  TM = null
+  tmTarget = null
   await tmPersist(null)
   return Response.redirect('/', 302)
 }
@@ -225,7 +226,7 @@ async function tmExit() {
 // Nuke the Time Machine entirely (the escape hatch of last resort): drop all its
 // caches and unregister the SW, then land on a clean present.
 async function tmKill() {
-  TM = null
+  tmTarget = null
   try {
     const keys = await caches.keys()
     await Promise.all(keys.filter((k) => k === TM_STATE_CACHE || k.startsWith('tm-snap-')).map((k) => caches.delete(k)))
@@ -239,13 +240,13 @@ self.addEventListener('message', (event) => {
   const port = event.ports && event.ports[0]
   const reply = (msg) => { if (port) port.postMessage(msg) }
   if (data.type === 'tm-travel' && data.sha) {
-    TM = { sha: data.sha, date: data.date || '', source: data.source || '', subject: data.subject || '' }
-    event.waitUntil(tmPersist(TM).then(() => reply({ ok: true, active: TM })))
+    tmTarget = { sha: data.sha, date: data.date || '', source: data.source || '', subject: data.subject || '' }
+    event.waitUntil(tmPersist(tmTarget).then(() => reply({ ok: true, active: tmTarget })))
   } else if (data.type === 'tm-return') {
-    TM = null
+    tmTarget = null
     event.waitUntil(tmPersist(null).then(() => reply({ ok: true, active: null })))
   } else if (data.type === 'tm-status') {
-    reply({ ok: true, active: TM })
+    reply({ ok: true, active: tmTarget })
   }
 })
 
@@ -269,12 +270,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   // the common path: not travelling → hands off entirely to Workbox
-  if (!TM) return
+  if (!tmTarget) return
   if (TM_EXCLUDE.test(url.pathname)) return
 
   // claim the event so Workbox's listener (registered after this import) won't
   // also try to respond, then serve the request from the frozen snapshot
-  const state = TM
+  const state = tmTarget
   event.stopImmediatePropagation()
   event.respondWith(tmServe(request, url, state))
 })

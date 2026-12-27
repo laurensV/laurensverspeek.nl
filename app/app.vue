@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- injects the <link rel="manifest"> — without it the PWA is never installable -->
-    <VitePwaManifest />
+    <NuxtPwaManifest />
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

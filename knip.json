@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "entry": [
+    "app/sw.ts",
     "realtime/cursors-server.mjs",
     "scripts/*.mjs",
     "server/routes/*.ts"

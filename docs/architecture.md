@@ -134,12 +134,12 @@ pruned) by `scripts/generate-og.mjs`, rasterized to PNG at build. JSON-LD
 The sitemap and RSS are prerendered server routes.
 
 The site is a PWA (`@vite-pwa/nuxt`, `registerType: 'autoUpdate'`). There is ONE
-service worker: Workbox precaches the whole build (including the Nuxt Content
-SQLite `wasm`, so client-side content queries work offline) and `importScripts`
-the Time Machine SW (`public/sw-timemachine.js`) into it — no second
-registration. Navigations are NetworkFirst with a capped runtime cache, falling
+service worker, `app/sw.ts`, built to `/sw.js`: Workbox precaches the whole
+build (including the Nuxt Content SQLite `wasm`, so client-side content queries
+work offline) and `importScripts` the Time Machine SW
+(`public/sw-timemachine.js`) into it — no second registration. Navigations are NetworkFirst with a capped runtime cache, falling
 back to a self-contained `/offline` page (with a pocket snake) when both network
-and cache miss. The manifest `<link>` itself is emitted by `<VitePwaManifest />`
+and cache miss. The manifest `<link>` itself is emitted by `<NuxtPwaManifest />`
 in `app.vue` — the module does NOT inject it on its own, and without it nothing
 is installable. Dismissing the install chip only hides the chip: the deferred
 `beforeinstallprompt` stays parked so the explicit terminal `install` command

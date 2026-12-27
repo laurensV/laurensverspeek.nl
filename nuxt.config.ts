@@ -105,33 +105,14 @@ export default defineNuxtConfig({
         params: { title: 'share-title', text: 'share-text', url: 'share-url' }
       }
     },
-    workbox: {
-      navigateFallback: null,
+    // the worker itself (caching rules, Time Machine import) is app/sw.ts
+    strategies: 'buildSW',
+    buildSW: {
+      swSrc: 'app/sw.ts',
       // include wasm so Nuxt Content's SQLite engine (_nuxt/sqlite3*.wasm) is
       // precached — without it a cold offline launch can't run client-side
       // content queries (palette blog search, terminal `blog`, latest-posts)
-      globPatterns: ['**/*.{js,css,html,png,svg,ico,txt,xml,wasm}'],
-      // lvOS Time Machine: loaded first inside the generated SW so its fetch
-      // listener runs before Workbox's. Dormant unless you're time-travelling,
-      // when it serves past builds of the site from jsDelivr (public/sw-timemachine.js).
-      importScripts: ['/sw-timemachine.js'],
-      // static site: cache pages as visited, serve from cache when offline —
-      // and when neither network nor cache has it, fall back to /offline.html
-      runtimeCaching: [
-        {
-          urlPattern: ({ request }) => request.mode === 'navigate',
-          handler: 'NetworkFirst',
-          options: {
-            cacheName: 'pages',
-            // cap the runtime cache so it can't grow unbounded (one entry per
-            // navigated URL, query strings included) — the whole site is
-            // precached anyway, this is just a ceiling on the runtime layer
-            expiration: { maxEntries: 50 },
-            // the manifest strips .html, so the precache key is extensionless
-            precacheFallback: { fallbackURL: '/offline' }
-          }
-        }
-      ]
+      globPatterns: ['**/*.{js,css,html,png,svg,ico,txt,xml,wasm}']
     }
   },
 
