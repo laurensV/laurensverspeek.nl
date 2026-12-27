@@ -119,11 +119,16 @@ export function resolveDeployRef(rawRef: string, deploys: Deploy[], commits: { h
 async function messageServiceWorker(message: unknown): Promise<{ ok?: boolean } | null> {
   if (!import.meta.client || !('serviceWorker' in navigator)) return null
   // `ready` stays silent for ever where no worker was registered (private
-  // windows, blocked storage), so don't wait longer than a while
-  const reg = await Promise.race([
-    navigator.serviceWorker.ready.catch(() => null),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000))
-  ])
+  // windows, blocked storage), so give up after a while. Not when one is on its
+  // way: on a first visit it downloads the whole site first, which takes long on
+  // a slow line.
+  const ready = navigator.serviceWorker.ready.catch(() => null)
+  const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000))
+  const coming = async () => {
+    const found = await navigator.serviceWorker.getRegistration().catch(() => undefined)
+    return found?.installing || found?.waiting ? ready : null
+  }
+  const reg = await Promise.race([ready, giveUp.then(coming)])
   const worker = reg?.active ?? navigator.serviceWorker.controller
   if (!worker) return null
   return new Promise((resolve) => {

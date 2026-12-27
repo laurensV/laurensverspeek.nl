@@ -60,6 +60,7 @@ describe('what the display shows can be calculated with again', () => {
   it('keeps small results and hides binary leftovers', () => {
     expect(calcTidy(1 / 3_000_000)).toBeCloseTo(3.33333e-7, 12)
     expect(calcTidy(0.1 + 0.2)).toBe(0.3)
+    expect(calcTidy(1234567 * 1234567)).toBe(1524155677489) // whole numbers keep every digit
     expect(calcTidy(0.1 + 0.2 - 0.3)).toBe(0)
   })
 })

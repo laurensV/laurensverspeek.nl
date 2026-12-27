@@ -131,8 +131,10 @@ export const calcEvaluate = (input: string, mode: CalcEvalMode = 'arith'): numbe
 
 /** A result as the display shows it: 12 significant digits hide the binary
  * leftovers of 0.1 + 0.2, without turning a small number into 0. */
-export const calcTidy = (value: number): number =>
-  Math.abs(value) < 1e-14 ? 0 : Number(value.toPrecision(12))
+export const calcTidy = (value: number): number => {
+  if (Number.isSafeInteger(value)) return value // exact: every digit counts
+  return Math.abs(value) < 1e-14 ? 0 : Number(value.toPrecision(12))
+}
 
 // n! for whole n up to 170 (171! overflows to Infinity). null on invalid input.
 export const calcFactorial = (n: number): number | null => {
