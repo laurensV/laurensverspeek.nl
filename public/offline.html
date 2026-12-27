@@ -59,11 +59,12 @@
       var W = 24, H = 12
       var board = document.getElementById('board')
       var scoreEl = document.getElementById('score')
-      var snake, dir, food, score, timer, dead
+      var snake, dir, moved, food, score, timer, dead
 
       function reset () {
         snake = [{ x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }]
         dir = null
+        moved = { x: 1, y: 0 } // the way it lies: a first turn to the left is into itself
         score = 0
         dead = false
         placeFood()
@@ -97,6 +98,7 @@
       }
       function tick () {
         if (!dir || dead) return
+        moved = dir
         var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y }
         var hitWall = head.x <= 0 || head.x >= W - 1 || head.y <= 0 || head.y >= H - 1
         if (hitWall || snake.some(function (c) { return c.x === head.x && c.y === head.y })) {
@@ -117,8 +119,8 @@
         var next = DIRS[event.key]
         if (!next) return
         event.preventDefault()
-        // no instant 180s
-        if (dir && next.x === -dir.x && next.y === -dir.y) return
+        // no 180s, also not in two quick presses within one step
+        if (next.x === -moved.x && next.y === -moved.y) return
         dir = next
       })
       reset()

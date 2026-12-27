@@ -25,6 +25,8 @@ const cdnUrl = (sha, path) => `https://cdn.jsdelivr.net/gh/${TM_REPO}@${sha}${pa
 // SW being killed and restarted mid-visit. (The minified worker shares this
 // global scope, so no one- or two-letter names in this file.)
 let tmTarget = null
+// set once somebody travels or returns, so a slow restore can't undo that
+let tmTouched = false
 
 const TM_STATE_CACHE = 'tm-state'
 const TM_STATE_KEY = 'https://time-machine.local/state'
@@ -46,12 +48,17 @@ async function tmRestore() {
   try {
     const cache = await caches.open(TM_STATE_CACHE)
     const res = await cache.match(TM_STATE_KEY)
-    if (res) tmTarget = await res.json()
+    // a message or an exit may have been quicker than this
+    const state = res && await res.json()
+    if (state && !tmTouched) tmTarget = state
   } catch {}
 }
-// best-effort restore on (re)start; a fetch that races ahead of this simply
-// falls back to the present for that one request, which is safe.
-tmRestore()
+// The browser stops an idle worker after half a minute and starts it again for
+// the next request, which is then here before the state is back. That request has
+// to wait for it: answered from the present, a click in an old build would land
+// on today's site (see the fetch listener).
+let tmRestored = false
+const tmReady = tmRestore().then(() => { tmRestored = true })
 
 const TM_TYPES = {
   html: 'text/html; charset=utf-8',
@@ -218,6 +225,7 @@ async function tmServe(request, url, state) {
 }
 
 async function tmExit() {
+  tmTouched = true
   tmTarget = null
   await tmPersist(null)
   return Response.redirect('/', 302)
@@ -226,6 +234,7 @@ async function tmExit() {
 // Nuke the Time Machine entirely (the escape hatch of last resort): drop all its
 // caches and unregister the SW, then land on a clean present.
 async function tmKill() {
+  tmTouched = true
   tmTarget = null
   try {
     const keys = await caches.keys()
@@ -240,13 +249,15 @@ self.addEventListener('message', (event) => {
   const port = event.ports && event.ports[0]
   const reply = (msg) => { if (port) port.postMessage(msg) }
   if (data.type === 'tm-travel' && data.sha) {
+    tmTouched = true
     tmTarget = { sha: data.sha, date: data.date || '', source: data.source || '', subject: data.subject || '' }
     event.waitUntil(tmPersist(tmTarget).then(() => reply({ ok: true, active: tmTarget })))
   } else if (data.type === 'tm-return') {
+    tmTouched = true
     tmTarget = null
     event.waitUntil(tmPersist(null).then(() => reply({ ok: true, active: null })))
   } else if (data.type === 'tm-status') {
-    reply({ ok: true, active: tmTarget })
+    event.waitUntil(tmReady.then(() => reply({ ok: true, active: tmTarget })))
   }
 })
 
@@ -269,9 +280,17 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  if (TM_EXCLUDE.test(url.pathname)) return
+  if (!tmRestored) {
+    // just started: once the state is known, serve the past or let the site's
+    // own rules (tmPresent, from app/sw.ts) answer after all
+    event.stopImmediatePropagation()
+    event.respondWith(tmReady.then(() => tmTarget ? tmServe(request, url, tmTarget) : self.tmPresent(event)))
+    return
+  }
+
   // the common path: not travelling → hands off entirely to Workbox
   if (!tmTarget) return
-  if (TM_EXCLUDE.test(url.pathname)) return
 
   // claim the event so Workbox's listener (registered after this import) won't
   // also try to respond, then serve the request from the frozen snapshot

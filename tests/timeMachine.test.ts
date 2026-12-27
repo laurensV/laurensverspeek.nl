@@ -66,6 +66,10 @@ describe('resolveDeployRef', () => {
     expect(resolveDeployRef('5d12e23', laggingDeploys, commits)).toBe(laggingDeploys[0])
   })
 
+  it('does not take a few digits for a hash (?v=1 is a cache buster)', () => {
+    for (const ref of ['1', '2', '5d', 'aaaa', '22222']) expect(resolveDeployRef(ref, deploys, commits)).toBeNull()
+  })
+
   it('returns null for a ref that is neither a deploy nor a known commit', () => {
     expect(resolveDeployRef('zzzzzzz', deploys, commits)).toBeNull()
     // with no log to consult, an unknown hash simply misses

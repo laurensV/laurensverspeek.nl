@@ -53,6 +53,11 @@ footer, overlay, the lvOS terminal window) shares its state via `useState`.
 - **Pure helpers** (`planRun`, `pipeline`, `chain`, `completion`,
   `filesystem`, `panes`, …) hold the parsing/decision logic so `tests/` can
   cover them without booting Nuxt.
+- **One line, one reading:** `planLine` splits a typed line, quotes included,
+  into the commands of a chain (history, `&&`/`||`/`;`, aliases), and `planRun`
+  splits one of those into its name, arguments, pipes and redirect. Don't split a
+  line on spaces or `|` anywhere else: that loses the quotes. A command that takes
+  a file takes several.
 - **Games/editors** implement `GameHandle` (`app/utils/games/types.ts`) and
   take over the keyboard via `ctx.startGame(create, name)` — the `name` puts
   them in the process table.
@@ -152,6 +157,10 @@ target the app (manifest `share_target` → `/desktop?share-*`, where
 in `~/stickies` after the VFS restore and opens Notes via the same pending-app
 hook `desktop <app>` uses), and the app icon wears the unread-mail count
 (`plugins/appBadge.client.ts`, Badging API, gated to standalone display mode).
+The worker's own rules (`app/sw.ts`) hang on a router of their own, so that
+`sw-timemachine.js` can hand a request back through `self.tmPresent`: a worker
+that was just started has to read from its cache first whether you are
+travelling, and only then knows which half answers.
 When time-travelling, the injected bottom bar collapses to a
 corner handle; its hover-peek (hold-open while the mouse is on the bar) is
 scoped to `(hover:hover)` devices because touch browsers stick `:hover` on the

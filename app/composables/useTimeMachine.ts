@@ -24,6 +24,10 @@ export type TravelTarget = Deploy | 'present' | null
 
 const REFS_TO_PRESENT = new Set(['main', 'master', 'head', '-', 'present', 'live', 'now', 'tip'])
 
+/** What somebody types counts as a hash from 6 digits on, about as short as git
+ * prints them: `?v=1` is a cache buster, not the first deploy with a 1 in front. */
+const isHash = (ref: string) => /^[0-9a-f]{6,40}$/.test(ref)
+
 /** Two SHA prefixes refer to the same commit if either abbreviation contains the other. */
 const sameCommit = (a: string, b: string) => a.startsWith(b) || b.startsWith(a)
 
@@ -100,9 +104,10 @@ export function resolveDeployRef(rawRef: string, deploys: Deploy[], commits: { h
 
   // an exact deploy: its release tag (v2.0.4), gh-pages sha, or source commit
   const exact = deploys.find(
-    (d) => d.tag?.toLowerCase() === ref || (!!d.sha && d.sha.startsWith(ref)) || d.source.startsWith(ref)
+    (d) => d.tag?.toLowerCase() === ref || (isHash(ref) && ((!!d.sha && d.sha.startsWith(ref)) || sameCommit(d.source, ref)))
   )
   if (exact) return asTarget(exact)
+  if (!isHash(ref)) return null
 
   // any other real commit from the log → the deploy that shipped it
   const i = commits.findIndex((c) => sameCommit(c.hash, ref))
@@ -113,13 +118,13 @@ export function resolveDeployRef(rawRef: string, deploys: Deploy[], commits: { h
 
 async function messageServiceWorker(message: unknown): Promise<{ ok?: boolean } | null> {
   if (!import.meta.client || !('serviceWorker' in navigator)) return null
-  let reg: ServiceWorkerRegistration
-  try {
-    reg = await navigator.serviceWorker.ready
-  } catch {
-    return null
-  }
-  const worker = reg.active ?? navigator.serviceWorker.controller
+  // `ready` stays silent for ever where no worker was registered (private
+  // windows, blocked storage), so don't wait longer than a while
+  const reg = await Promise.race([
+    navigator.serviceWorker.ready.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000))
+  ])
+  const worker = reg?.active ?? navigator.serviceWorker.controller
   if (!worker) return null
   return new Promise((resolve) => {
     const channel = new MessageChannel()
