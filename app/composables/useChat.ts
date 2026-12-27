@@ -11,6 +11,10 @@ import { createRelayConnection, type RelayConnection } from '~/utils/relaySocket
 let conn: RelayConnection | null = null
 // mirrors the core's lease count so the LAST leaver can say goodbye first
 let chatLeases = 0
+// the relay drops messages that follow each other within 1.2 s without saying
+// so; a little more than that here, for frames that catch up on the way
+const SEND_GAP_MS = 1_300
+let lastSentAt = -Infinity
 
 export function useChat() {
   const wsUrl = useRuntimeConfig().public.cursorsWs
@@ -66,11 +70,15 @@ export function useChat() {
 
   // returns whether the line was handled: true when nothing was worth keeping
   // (empty) or the frame went out, false when a real message couldn't be sent
-  // (socket down) — callers use it to decide whether to clear the input.
+  // (socket down, or too soon after the last one) — callers use it to decide
+  // whether to clear the input.
   const send = (text: string): boolean => {
     const trimmed = text.trim().slice(0, 200)
     if (!trimmed) return true
-    return conn?.send({ type: 'chat-send', text: trimmed, name: name.value } satisfies ChatSendIn) ?? false
+    if (performance.now() - lastSentAt < SEND_GAP_MS) return false
+    const sent = conn?.send({ type: 'chat-send', text: trimmed, name: name.value } satisfies ChatSendIn) ?? false
+    if (sent) lastSentAt = performance.now()
+    return sent
   }
 
   return { enabled, messages, online, status, join, send }

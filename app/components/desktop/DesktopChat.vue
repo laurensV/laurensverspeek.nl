@@ -58,11 +58,12 @@ const submit = () => {
 const timeOf = (at: number) =>
   new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-// keep the feed pinned to the newest line
-watch(() => messages.value.length, async () => {
+// keep the feed pinned to the newest line: also on opening a room that already
+// has talk in it, and once the feed is full and its length stops changing
+watch(messages, async () => {
   await nextTick()
   feedEl.value?.scrollTo({ top: feedEl.value.scrollHeight })
-})
+}, { immediate: true })
 </script>
 
 <style scoped lang="scss">

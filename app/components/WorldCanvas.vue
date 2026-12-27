@@ -71,6 +71,7 @@
 import { useResizeObserver, useRafFn } from '@vueuse/core'
 import { boardToScreen, screenToBoard, visibleRange, clampCamera } from '~/utils/worldCamera'
 import type { Camera } from '~/utils/worldCamera'
+import { createSeedBoard } from '../../realtime/world-core.mjs'
 
 // The Pixel World viewport: pan, zoom, place, gossip — plus a minimap, a live
 // coordinate readout, plot labels and a time-lapse of recent placements. Board
@@ -143,11 +144,10 @@ onUnmounted(() => {
 
 watch(gotoTarget, (target) => {
   if (!target) return
-  cam.x = target.x
-  cam.y = target.y
-  cam.zoom = Math.max(cam.zoom, 10)
+  Object.assign(cam, clampCamera({ x: target.x, y: target.y, zoom: Math.max(cam.zoom, 10) }, SIZE))
   gotoTarget.value = null
-})
+  // immediate: the terminal's `world goto` sets the target before this page opens
+}, { immediate: true })
 
 // ---- painting ----
 let ctx2d: CanvasRenderingContext2D | null = null
@@ -183,6 +183,9 @@ const fit = () => {
 // otherwise leave the backbuffer stale and CSS-stretch it into skewed pixels
 useResizeObserver(hostRef, fit)
 
+let foundingBoard: Uint8Array | undefined
+const founding = () => (foundingBoard ??= createSeedBoard())
+
 const draw = () => {
   const context = ctx2d
   const cells = board.value
@@ -196,14 +199,19 @@ const draw = () => {
   context.fillRect(origin.x, origin.y, SIZE * cam.zoom, SIZE * cam.zoom)
 
   // during a time-lapse we render a subset: the board minus placements after
-  // lapsePos (so it "rewinds"), overwriting recent cells with their prior look
+  // lapsePos (so it "rewinds"), overwriting recent cells with their prior look:
+  // the last placement before that moment, or else the founding landscape
   const lapseCut = lapseActive.value ? lapsePos.value : history.value.length
   const rewound = new Map<number, number>()
   if (lapseActive.value) {
     for (let i = history.value.length - 1; i >= lapseCut; i--) {
       const h = history.value[i]!
       const idx = h.y * SIZE + h.x
-      if (!rewound.has(idx)) rewound.set(idx, 0) // no prior color known → background
+      if (!rewound.has(idx)) rewound.set(idx, founding()[idx] ?? 0)
+    }
+    for (const h of history.value.slice(0, lapseCut)) {
+      const idx = h.y * SIZE + h.x
+      if (rewound.has(idx)) rewound.set(idx, h.c)
     }
   }
 
@@ -297,11 +305,13 @@ let lastWho = 0
 let lastCursorSent = 0
 
 const onDown = (event: PointerEvent) => {
+  if (event.button !== 0 || !event.isPrimary) return // a right click must not place a pixel
   down = { x: event.offsetX, y: event.offsetY, moved: false }
   canvasRef.value?.setPointerCapture(event.pointerId)
 }
 
 const onMove = (event: PointerEvent) => {
+  if (!event.isPrimary) return
   const cell = screenToBoard(cam, view(), event.offsetX, event.offsetY)
   hover.x = cell.x
   hover.y = cell.y
@@ -323,6 +333,7 @@ const onMove = (event: PointerEvent) => {
 }
 
 const onUp = (event: PointerEvent) => {
+  if (!event.isPrimary) return
   const wasClick = down && !down.moved
   down = null
   panning.value = false

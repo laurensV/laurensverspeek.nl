@@ -79,6 +79,7 @@ export function createEffectCommands(ctx: TerminalContext): Record<string, Termi
         ensureWorld() // make sure the board exists (online or offline), once
         const wait = world.place(x, y, c)
         if (wait === -1) return error('pixel: out of bounds or bad color — the board is 128×128, colors 0-15')
+        if (wait === -2) return error('pixel: still dialing the world — try again in a moment')
         if (wait > 0) return error(`pixel: cooldown — try again in ${Math.ceil(wait / 1000)}s`)
         out(`placed (${x}, ${y}) in color ${c} ${world.connected.value ? '— the world saw it' : '— offline, saved locally'}`)
         muted(`'world goto ${x} ${y}' takes you there`)

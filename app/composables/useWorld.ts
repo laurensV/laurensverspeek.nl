@@ -155,9 +155,11 @@ export function useWorld() {
   }
 
   /** Place a pixel; optimistic locally, authoritative on the server. Returns
-   * remaining cooldown ms (0 = placed). */
+   * remaining cooldown ms (0 = placed), -1 for a pixel that can't exist, or -2
+   * while the board hasn't arrived from the relay yet. */
   const place = (x: number, y: number, c: number): number => {
-    if (!board.value || !inWorld(x, y) || !validColor(c)) return -1
+    if (!inWorld(x, y) || !validColor(c)) return -1
+    if (!board.value) return -2
     if (connected.value && conn?.isOpen()) {
       const wait = nextPlaceAt.value - Date.now()
       if (wait > 0) return Math.ceil(wait)

@@ -107,6 +107,9 @@ const isFrontWindow = (): boolean => {
   return myWin === front
 }
 useEventListener('keydown', (event: KeyboardEvent) => {
+  // while typing (the run dialog, a note) ctrl+z belongs to the text
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, textarea, [contenteditable]')) return
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && isFrontWindow()) {
     event.preventDefault()
     onUndo()
@@ -239,7 +242,21 @@ const posOf = (event: PointerEvent): { x: number, y: number } | null => {
   }
 }
 
+// one finger (or mouse button) draws at a time: a second one would pull the
+// line to and fro between the two
 let last: { x: number, y: number } | null = null
+let drawing: number | null = null
+// a 120 Hz screen moves the pen twice as often as the relay passes segments on,
+// and what it drops is a hole in the line for everybody else. So a segment goes
+// out at most every 16 ms, from wherever the last one ended.
+const SEGMENT_MS = 16
+let lastSegmentAt = 0
+const drawTo = (p: { x: number, y: number }) => {
+  if (!last) return
+  addStroke({ x0: last.x, y0: last.y, x1: p.x, y1: p.y, c: pen.value })
+  last = p
+  lastSegmentAt = performance.now()
+}
 
 // pen positions are broadcast far more coarsely than strokes are drawn
 let lastCursorAt = 0
@@ -251,26 +268,32 @@ const shareCursor = (x: number, y: number) => {
 }
 
 const onDown = (event: PointerEvent) => {
+  if (drawing !== null || event.button !== 0) return
   const p = posOf(event)
   if (!p) return
+  drawing = event.pointerId
   last = p
   canvasRef.value?.setPointerCapture(event.pointerId)
   shareCursor(p.x, p.y)
   startStroke() // open a new pen-drag so this whole stroke undoes as one
   // a tap leaves a dot: a zero-length segment
-  addStroke({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, c: pen.value })
+  drawTo(p)
 }
 
 const onMove = (event: PointerEvent) => {
+  if (drawing !== null && event.pointerId !== drawing) return
   const p = posOf(event)
   if (!p) return
   shareCursor(p.x, p.y) // show the pen moving even while just hovering
-  if (!last) return
-  addStroke({ x0: last.x, y0: last.y, x1: p.x, y1: p.y, c: pen.value })
-  last = p
+  if (performance.now() - lastSegmentAt >= SEGMENT_MS) drawTo(p)
 }
 
 const onUp = (event: PointerEvent) => {
+  if (event.pointerId !== drawing) return
+  // the stretch since the last segment, however short
+  const p = posOf(event)
+  if (p && last && (p.x !== last.x || p.y !== last.y)) drawTo(p)
+  drawing = null
   last = null
   if (canvasRef.value?.hasPointerCapture(event.pointerId)) {
     canvasRef.value.releasePointerCapture(event.pointerId)
