@@ -13,11 +13,14 @@ const PREC: Record<CalcEvalMode, Record<string, number>> = {
   prog: { '|': 1, '^': 2, '&': 3, '<<': 4, '>>': 4, '+': 5, '-': 5, '*': 6, '/': 6 }
 }
 
-const tokenize = (input: string, mode: CalcEvalMode): string[] => {
+// null when anything in the input is not a token: skipping what isn't understood
+// would quietly work out a different sum than the one on the screen
+const tokenize = (input: string, mode: CalcEvalMode): string[] | null => {
   const re = mode === 'prog'
     ? /0x[0-9a-fA-F]+|0b[01]+|0o[0-7]+|\d+|<<|>>|[()+\-*/&|^]/g
-    : /\d+\.?\d*|π|e|[()+\-*/^]/g
-  return input.match(re) ?? []
+    : /(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|π|e|[()+\-*/^]/g
+  const tokens = input.match(re) ?? []
+  return tokens.join('') === input.replace(/\s+/g, '') ? tokens : null
 }
 
 const toValue = (token: string): number => {
@@ -61,7 +64,7 @@ const UNARY_PREC = 100
 // so negative literals and results — '-3', '±', 'NOT' — evaluate instead of failing.
 export const calcEvaluate = (input: string, mode: CalcEvalMode = 'arith'): number | null => {
   const tokens = tokenize(input, mode)
-  if (!tokens.length) return null
+  if (!tokens?.length) return null
   const prec = PREC[mode]
   const output: string[] = []
   const ops: string[] = []
@@ -121,8 +124,15 @@ export const calcEvaluate = (input: string, mode: CalcEvalMode = 'arith'): numbe
   }
   const result = stack.pop()
   if (result === undefined || stack.length > 0 || !Number.isFinite(result)) return null
+  // past 2^53 the digits on screen would be made up, so programmers get nothing
+  if (mode === 'prog' && !Number.isSafeInteger(result)) return null
   return result
 }
+
+/** A result as the display shows it: 12 significant digits hide the binary
+ * leftovers of 0.1 + 0.2, without turning a small number into 0. */
+export const calcTidy = (value: number): number =>
+  Math.abs(value) < 1e-14 ? 0 : Number(value.toPrecision(12))
 
 // n! for whole n up to 170 (171! overflows to Infinity). null on invalid input.
 export const calcFactorial = (n: number): number | null => {

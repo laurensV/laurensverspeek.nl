@@ -109,7 +109,7 @@ const preview = computed(() => {
   const em = evalMode()
   const result = calcEvaluate(expr.value, em)
   if (result === null) return ''
-  return `= ${em === 'prog' ? result : Number(result.toFixed(6))}`
+  return `= ${em === 'prog' ? result : calcTidy(result)}`
 })
 
 const baseRows = computed(() => {
@@ -130,19 +130,22 @@ const applyUnary = (fn: (n: number) => number | null) => {
   if (value === null) { error.value = 'err'; return }
   const result = fn(value)
   if (result === null || !Number.isFinite(result)) { error.value = 'err'; expr.value = ''; return }
-  expr.value = String(Number(result.toFixed(10)))
+  expr.value = String(calcTidy(result))
 }
 
 const doEquals = () => {
   const em = evalMode()
   const result = calcEvaluate(expr.value, em)
-  if (result !== null) expr.value = em === 'prog' ? String(result) : String(Number(result.toFixed(6)))
+  if (result !== null) expr.value = String(em === 'prog' ? result : calcTidy(result))
 }
 
-// hex-letter entry auto-prefixes 0x so a lone A–F still tokenizes as a hex literal
+// hex-letter entry auto-prefixes 0x so a lone A–F still tokenizes as a hex
+// literal — in front of the digits already there, so 1 then F is 0x1F
 const HEX_TAIL = /0x[0-9a-fA-F]*$/
 const pressHex = (digit: string) => {
-  expr.value += HEX_TAIL.test(expr.value) ? digit : `0x${digit}`
+  expr.value = HEX_TAIL.test(expr.value)
+    ? expr.value + digit
+    : expr.value.replace(/\d*$/, (digits) => `0x${digits}${digit}`)
 }
 
 const press = (label: string) => {
@@ -202,15 +205,18 @@ useEventListener('keydown', (event: KeyboardEvent) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if (isEditableTarget(event.target) || !isFrontWindow()) return
   const k = event.key
+  // Enter on a button elsewhere (the taskbar, this window's ×) presses that button
+  const button = (event.target as HTMLElement).closest('button, a')
+  if (k === 'Enter' && button && !rootRef.value?.contains(button)) return
   if (k === 'Enter' || k === '=') { press('='); event.preventDefault(); return }
   if (k === 'Backspace') { press('⌫'); event.preventDefault(); return }
   if (k === 'Escape') { press(mode.value === 'programmer' ? 'AC' : 'C'); return }
   if (mode.value === 'programmer') {
-    if (/^[a-fA-F]$/.test(k)) { pressHex(k.toUpperCase()); event.preventDefault(); return }
-    if (/^[\d+\-*/()&|^]$/.test(k)) { expr.value += k; event.preventDefault() }
+    if (/^[a-fA-F]$/.test(k)) { press(k.toUpperCase()); event.preventDefault(); return }
+    if (/^[\d+\-*/()&|^]$/.test(k)) { press(k); event.preventDefault() }
     return
   }
-  if (/^[\d+\-*/().^]$/.test(k)) { expr.value += k; event.preventDefault() }
+  if (/^[\d+\-*/().^]$/.test(k)) { press(k); event.preventDefault() }
 })
 </script>
 

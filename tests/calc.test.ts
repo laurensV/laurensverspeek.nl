@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcEvaluate, calcFactorial, calcBases } from '../app/utils/calc'
+import { calcEvaluate, calcFactorial, calcBases, calcTidy } from '../app/utils/calc'
 
 describe('calcEvaluate arithmetic', () => {
   it('respects operator precedence', () => {
@@ -41,7 +41,34 @@ describe('calcEvaluate arithmetic', () => {
   })
 })
 
+describe('what the display shows can be calculated with again', () => {
+  it('reads a number that starts with its decimal point', () => {
+    expect(calcEvaluate('.5+1')).toBe(1.5)
+  })
+
+  it('reads results in exponent notation', () => {
+    expect(calcEvaluate('1e+22*2')).toBe(2e22)
+    expect(calcEvaluate('5e-7')).toBe(5e-7)
+  })
+
+  it('refuses input it does not understand instead of skipping it', () => {
+    expect(calcEvaluate('1.2.3')).toBeNull()
+    expect(calcEvaluate('4x2')).toBeNull()
+    expect(calcEvaluate('1.5', 'prog')).toBeNull()
+  })
+
+  it('keeps small results and hides binary leftovers', () => {
+    expect(calcTidy(1 / 3_000_000)).toBeCloseTo(3.33333e-7, 12)
+    expect(calcTidy(0.1 + 0.2)).toBe(0.3)
+    expect(calcTidy(0.1 + 0.2 - 0.3)).toBe(0)
+  })
+})
+
 describe('calcEvaluate programmer mode', () => {
+  it('has no answer past the safe integers', () => {
+    expect(calcEvaluate('9007199254740991*4', 'prog')).toBeNull()
+  })
+
   it('parses hex, binary and octal literals', () => {
     expect(calcEvaluate('0xFF', 'prog')).toBe(255)
     expect(calcEvaluate('0b1010', 'prog')).toBe(10)
