@@ -26,6 +26,8 @@ export interface TerminalCommand {
    * partial argument typed so far, so path completion can descend into
    * directories one segment at a time. */
   argCandidates?: (partial: string) => string[]
+  /** Every argument completes from argCandidates, not only the first */
+  completesEveryArg?: boolean
   /** Async commands return their promise so pipes can wait for the output */
   exec: (args: string[]) => void | Promise<void>
 }
@@ -69,6 +71,12 @@ export interface TerminalContext {
   /** Show an animated "working…" line while a command fetches; call the
    * returned stop() when done (usually in finally) */
   spin: (label: string) => () => void
+  /** Whether the output is being captured (pipe, redirect, | copy) rather than
+   * shown — commands leave their decoration out then, like curl's progress */
+  isPiped: () => boolean
+  /** Changes whenever the terminal closes: compare before and after an await
+   * the shell isn't waiting for, to notice that the terminal is gone */
+  session: () => number
   /** Take over the terminal with a game/editor; `name` labels it in ps/top */
   startGame: (create: (callbacks: GameCallbacks) => GameHandle, name?: string) => void
   /** The running game/editor as a killable process (null when idle) */
@@ -114,7 +122,7 @@ export interface TerminalContext {
   /** Run one line through the shell exactly as if the visitor typed it —
    * queued behind whatever is running (the pair host executes a granted
    * guest's command through this) */
-  run: (input: string) => void
+  run: (input: string, pane?: number) => void
   /** tmux-style panes: commands can split, clear and report the pane count */
   panes: {
     split: (dir: 'cols' | 'rows') => boolean

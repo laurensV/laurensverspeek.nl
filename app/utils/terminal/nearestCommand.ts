@@ -12,6 +12,8 @@ export function nearestCommand(typed: string, names: string[]): string | null {
 
   let best: { name: string, distance: number } | null = null
   for (const name of names) {
+    // too long to ever come close: don't fill a table for a pasted novel
+    if (target.length - name.length > maxDistance) continue
     const distance = levenshtein(target, name.toLowerCase())
     // a command that just has the typed text as a prefix is a strong match
     const score = name.toLowerCase().startsWith(target) ? Math.min(distance, 1) : distance

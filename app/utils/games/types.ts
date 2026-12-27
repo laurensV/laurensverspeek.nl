@@ -12,6 +12,9 @@ export interface GameHandle {
    * one and routes its characters into onKey.
    */
   acceptsText?: boolean
+  /** Offered ctrl+c before the terminal kills the game; return true to keep
+   * running (the editors do, so unsaved text can't vanish) */
+  onInterrupt?: () => boolean
 }
 
 export interface GameCallbacks {

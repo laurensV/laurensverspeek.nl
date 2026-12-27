@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { expandEnv, parseCommandLine, applyFilter, stripHtml, splitOutputRedirect } from '~/utils/terminal/pipeline'
+import { expandEnv, parseCommandLine, applyFilter, stripHtml, lineText, splitOutputRedirect } from '~/utils/terminal/pipeline'
 
-const line = (text: string) => ({ text })
+const line = (text: string): { text: string, html?: boolean } => ({ text })
 
 describe('expandEnv', () => {
   const env = { USER: 'visitor', HOME: '~' }
@@ -22,40 +22,39 @@ describe('expandEnv', () => {
 
 describe('parseCommandLine', () => {
   it('splits command, args and pipe stages', () => {
-    const parsed = parseCommandLine('projects work | grep vue | head 3', {})
+    const parsed = parseCommandLine('projects work | grep vue | head 3')
     expect(parsed.name).toBe('projects')
     expect(parsed.args).toEqual(['work'])
     expect(parsed.pipeStages).toEqual(['grep vue', 'head 3'])
   })
 
-  it('resolves a leading alias to its target', () => {
-    const parsed = parseCommandLine('g laurens', { g: 'github' })
-    expect(parsed.name).toBe('github')
-    expect(parsed.args).toEqual(['laurens'])
-  })
-
-  it('only resolves the alias in command position', () => {
-    const parsed = parseCommandLine('echo g', { g: 'github' })
-    expect(parsed.name).toBe('echo')
-    expect(parsed.args).toEqual(['g'])
-  })
-
   it('handles a bare command with no args or pipes', () => {
-    expect(parseCommandLine('help', {})).toEqual({ name: 'help', args: [], pipeStages: [] })
+    expect(parseCommandLine('help')).toEqual({ name: 'help', args: [], pipeStages: [] })
   })
 
   it('does not split a pipe inside quotes', () => {
-    const parsed = parseCommandLine('echo "a | b"', {})
+    const parsed = parseCommandLine('echo "a | b"')
     expect(parsed.name).toBe('echo')
-    // the pipe survives as a literal token instead of splitting into a stage
-    expect(parsed.args).toEqual(['"a', '|', 'b"'])
+    expect(parsed.args).toEqual(['a | b'])
     expect(parsed.pipeStages).toEqual([])
   })
 
   it('still splits real pipes outside quotes alongside quoted ones', () => {
-    const parsed = parseCommandLine('echo "x|y" | grep x', {})
-    expect(parsed.args).toEqual(['"x|y"'])
+    const parsed = parseCommandLine('echo "x|y" | grep x')
+    expect(parsed.args).toEqual(['x|y'])
     expect(parsed.pipeStages).toEqual(['grep x'])
+  })
+
+  it('keeps quoted spaces and empty arguments, and drops the quote marks', () => {
+    expect(parseCommandLine(`echo "a  b" '' c"d"`).args).toEqual(['a  b', '', 'c"d"'])
+    expect(parseCommandLine(`alias g='git log'`).args).toEqual(['g=git log'])
+  })
+
+  it('treats apostrophes and stray quotes as plain text', () => {
+    expect(parseCommandLine(`cowsay it's a dog's life | wc`)).toEqual({
+      name: 'cowsay', args: [`it's`, 'a', `dog's`, 'life'], pipeStages: ['wc']
+    })
+    expect(parseCommandLine('echo "open').args).toEqual(['"open'])
   })
 })
 
@@ -118,7 +117,7 @@ describe('applyFilter', () => {
   })
 
   it('strips html before matching', () => {
-    const out = applyFilter([line('<span class="term-accent">snake</span> game')], 'grep snake', line)
+    const out = applyFilter([{ text: '<span class="term-accent">snake</span> game', html: true }], 'grep snake', line)
     expect('lines' in out && out.lines.length).toBe(1)
   })
 
@@ -169,6 +168,25 @@ describe('applyFilter', () => {
     expect(texts(counted)).toEqual(['   3 x', '   1 y'])
   })
 
+  it('takes a quoted grep pattern', () => {
+    expect(texts(applyFilter(['blog', 'a b'].map(line), 'grep "a b"', line))).toEqual(['a b'])
+  })
+
+  it('leaves tags in plain text alone, and reads html lines as text', () => {
+    expect(texts(applyFilter([line('<b>x</b>')], 'grep <b>', line))).toEqual(['<b>x</b>'])
+    expect(texts(applyFilter([{ text: '<i>a &lt; b</i>', html: true }], 'grep -n lt', line))).toEqual([])
+  })
+
+  it('sorts by number with -n, combined flags included', () => {
+    const sizes = ['9', '100', '10'].map(line)
+    expect(texts(applyFilter(sizes, 'sort -n', line))).toEqual(['9', '10', '100'])
+    expect(texts(applyFilter(sizes, 'sort -rn', line))).toEqual(['100', '10', '9'])
+  })
+
+  it('wc -w counts words', () => {
+    expect(texts(applyFilter(['a b', '', ' c '].map(line), 'wc -w', line))).toEqual(['3'])
+  })
+
   it('errors on a missing grep pattern', () => {
     expect(applyFilter(lines, 'grep', line)).toEqual({ error: 'grep: missing pattern' })
   })
@@ -182,5 +200,18 @@ describe('applyFilter', () => {
 describe('stripHtml', () => {
   it('removes tags but keeps text', () => {
     expect(stripHtml('<a href="x">link</a> and <b>bold</b>')).toBe('link and bold')
+  })
+})
+
+describe('lineText', () => {
+  it('decodes html lines and returns plain lines untouched', () => {
+    expect(lineText({ text: '<b>a &amp;lt; &quot;b&quot;</b>', html: true })).toBe('a &lt; "b"')
+    expect(lineText({ text: '<b>&amp;</b>' })).toBe('<b>&amp;</b>')
+  })
+
+  it('stays fast on a wall of angle brackets', () => {
+    const started = performance.now()
+    lineText({ text: '<'.repeat(100_000), html: true })
+    expect(performance.now() - started).toBeLessThan(500)
   })
 })

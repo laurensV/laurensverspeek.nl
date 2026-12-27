@@ -80,7 +80,8 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
           muted('starting pair session...')
           createPairHost({
             lines: ctx.lines,
-            run: ctx.run,
+            // the guests watch pane 0, whichever pane the host is in
+            run: (line) => ctx.run(line, 0),
             cursorsWs,
             onEvent: (text, style = 'muted') => push(style, text)
           })
@@ -95,6 +96,8 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
         muted(`PING ${host} (127.0.0.1): 56 data bytes`)
         let seq = 0
         const times: number[] = []
+        // the shell waits for the last packet, so pipes see every line
+        return new Promise<void>((resolve) => {
         const send = () => {
           if (seq >= 4) {
             const min = Math.min(...times).toFixed(1)
@@ -104,6 +107,7 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
             out(`--- ${host} ping statistics ---`)
             out(`4 packets transmitted, 4 received, 0% packet loss`)
             out(`round-trip min/avg/max = ${min}/${avg}/${max} ms`)
+            resolve()
             return
           }
           const time = 8 + Math.random() * 30
@@ -113,14 +117,19 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
           setTimeout(send, 420)
         }
         send()
+        })
       }
     },
     curl: {
-      usage: 'curl <url>',
+      usage: 'curl [-s] <url>',
       description: 'Fetch a URL (really — CORS permitting)',
       examples: ['curl https://api.github.com/zen', 'curl laurensverspeek.nl'],
       exec: (args) => {
         const raw = args.find((arg) => !arg.startsWith('-'))
+        // like the real one: progress and status are for the screen, a pipe or
+        // file gets the body and nothing else
+        const quiet = args.includes('-s') || ctx.isPiped()
+        const whole = ctx.isPiped()
         if (!raw) return error(`curl: try 'curl https://api.github.com/zen'`)
         // a bare host defaults to https and is treated as our own playful page
         let url: URL
@@ -129,27 +138,34 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
         } catch {
           return error(`curl: (3) URL malformed: ${raw}`)
         }
-        // our own domain keeps the original easter-egg response
-        if (/(^|\.)laurensverspeek\.nl$/.test(url.hostname)) {
-          push('primary', 'HTTP/2 200')
-          out('content-type: text/html; charset=utf-8')
-          out('')
+        // our own domain keeps the original easter-egg response, but its files
+        // (/resume.json, /rss.xml) are real and one same-origin request away
+        const ownDomain = /(^|\.)laurensverspeek\.nl$/.test(url.hostname)
+        const target = ownDomain ? url.pathname : url.toString()
+        if (ownDomain && !/\.\w+$/.test(url.pathname)) {
+          if (!quiet) {
+            push('primary', 'HTTP/2 200')
+            out('content-type: text/html; charset=utf-8')
+            out('')
+          }
           out('<!doctype html><title>Laurens Verspeek</title>')
           out('<!-- psst: the real fun is behind the ~ key -->')
           return
         }
-        muted(`* Trying ${url.host}...`)
+        if (!quiet) muted(`* Trying ${url.host}...`)
         const stopSpin = ctx.spin(`waiting for ${url.host} ...`)
-        return fetch(url.toString(), {
+        return fetch(target, {
           headers: { accept: 'text/plain, application/json, */*' },
           // a host that accepts the connection but never answers must not spin forever
           signal: AbortSignal.timeout(10_000)
         })
           .then(async (res) => {
-            push('primary', `HTTP ${res.status} ${res.statusText}`.trim())
             const type = res.headers.get('content-type') ?? ''
-            out(`content-type: ${type || 'unknown'}`)
-            out('')
+            if (!quiet) {
+              push('primary', `HTTP ${res.status} ${res.statusText}`.trim())
+              out(`content-type: ${type || 'unknown'}`)
+              out('')
+            }
             const body = await res.text()
             let text = body
             if (type.includes('application/json')) {
@@ -159,8 +175,9 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
                 text = JSON.stringify(JSON.parse(body), null, 2)
               } catch { /* keep the raw body */ }
             }
-            text.split('\n').slice(0, 40).forEach(out)
-            if (text.split('\n').length > 40) muted('… (truncated)')
+            const bodyLines = text.split('\n')
+            bodyLines.slice(0, whole ? bodyLines.length : 40).forEach(out)
+            if (!whole && bodyLines.length > 40) muted('… (truncated — pipe it on or > file for all of it)')
           })
           .catch((err: unknown) => error(err instanceof DOMException && err.name === 'TimeoutError'
             ? `curl: (28) connection to ${url.host} timed out after 10s`
@@ -176,7 +193,7 @@ export function createNetCommands(ctx: TerminalContext): Record<string, Terminal
         const oIndex = args.indexOf('-O')
         const nameArg = oIndex >= 0 ? args[oIndex + 1] : undefined
         if (oIndex >= 0 && !nameArg) return error('wget: option requires an argument -- O')
-        const raw = args.find((arg, i) => !arg.startsWith('-') && i !== oIndex + 1)
+        const raw = args.find((arg, i) => !arg.startsWith('-') && (oIndex < 0 || i !== oIndex + 1))
         if (!raw) return error(`wget: missing URL — try 'wget https://api.github.com/zen'`)
         let url: URL
         try {

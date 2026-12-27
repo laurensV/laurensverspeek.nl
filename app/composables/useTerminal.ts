@@ -3,15 +3,15 @@ import type { TerminalLine, TerminalCommand, TerminalContext } from '~/utils/ter
 import { createContentCommands } from '~/utils/terminal/contentCommands'
 import { createSystemCommands } from '~/utils/terminal/systemCommands'
 import { createFunCommands } from '~/utils/terminal/funCommands'
-import { applyFilter, stripHtml } from '~/utils/terminal/pipeline'
+import { applyFilter, lineText } from '~/utils/terminal/pipeline'
 import { completeInput } from '~/utils/terminal/completion'
 import { nearestCommand } from '~/utils/terminal/nearestCommand'
 import { createPager } from '~/utils/terminal/pager'
 import { escapeHtml } from '~/utils/escapeHtml'
 import { writeClipboard } from '~/utils/clipboard'
 import { loadHistory, saveHistory } from '~/utils/terminal/history'
-import { planRun } from '~/utils/terminal/planRun'
-import { splitChain, shouldRunNext } from '~/utils/terminal/chain'
+import { planLine, planRun } from '~/utils/terminal/planRun'
+import { shouldRunNext } from '~/utils/terminal/chain'
 import type { ChainOp, ChainSegment } from '~/utils/terminal/chain'
 import { writeFileAt } from '~/utils/terminal/filesystem'
 import { wireTerminalStorage } from '~/utils/terminal/terminalStorage'
@@ -34,6 +34,9 @@ const activeGame = shallowRef<GameHandle | null>(null)
 const gameFrame = ref('')
 // what's running, for the process table (ps/kill and the lvOS task manager)
 const activeGameName = ref('game')
+// bumped every time the terminal closes, so a game or editor whose code was
+// still loading (or waiting for a permission) knows its terminal is gone
+let session = 0
 
 /**
  * Shared terminal state + command interpreter.
@@ -89,15 +92,23 @@ export function useTerminal() {
   // grows unbounded for the whole session (tail -f alone feeds it ~1.2 lines/s)
   const SCROLLBACK_MAX = 1500
 
-  const writeToPane = (line: TerminalLine) => {
-    const pane = paneLines(activePane.value)
+  // the pane the running line was typed in: async output belongs there, even
+  // when the focus has moved on by the time it arrives
+  let runningPane: number | null = null
+  // the terminal session the running line started in (see `session`)
+  let runningSession: number | null = null
+
+  const writeToPane = (line: TerminalLine, paneId = runningPane ?? activePane.value) => {
+    const pane = paneLines(paneId)
     pane.push(line)
     if (pane.length > SCROLLBACK_MAX) pane.splice(0, pane.length - SCROLLBACK_MAX)
   }
   const push = (type: TerminalLine['type'], text: string, html = false) => {
     const line: TerminalLine = { id: lineId++, type, text, html }
     if (type === 'error') runFailed = true
-    if (sink) {
+    // errors are the shell's stderr: they show up on screen instead of
+    // disappearing into the pipe, file or clipboard the output goes to
+    if (sink && type !== 'error') {
       sink(line)
       return
     }
@@ -108,7 +119,7 @@ export function useTerminal() {
   // would divert the echo into the captured output and corrupt the
   // clipboard/file/filter with a stray ^C line.
   const pushDirect = (type: TerminalLine['type'], text: string) =>
-    writeToPane({ id: lineId++, type, text, html: false })
+    writeToPane({ id: lineId++, type, text, html: false }, activePane.value)
   const out = (text: string) => push('output', text)
   const muted = (text: string) => push('muted', text)
   const error = (text: string) => push('error', text)
@@ -131,6 +142,7 @@ export function useTerminal() {
   }
 
   const close = () => {
+    session++
     activeGame.value?.stop()
     activeGame.value = null
     isOpen.value = false
@@ -147,6 +159,8 @@ export function useTerminal() {
   }
 
   const startGame = (create: (callbacks: GameCallbacks) => GameHandle, name = 'game') => {
+    // closed while the game's code was still loading: don't start it unseen
+    if (runningSession !== null && runningSession !== session) return
     // stop any game already running, or its timers keep firing and clobber the
     // new one's frames (reachable via `sh` scripts that launch two games)
     activeGame.value?.stop()
@@ -223,6 +237,8 @@ export function useTerminal() {
     close,
     exit,
     spin,
+    isPiped: () => sink !== null,
+    session: () => session,
     startGame,
     game,
     colorMode,
@@ -258,12 +274,12 @@ export function useTerminal() {
     fsCwd,
     // defined below; command exec only ever runs after setup completes
     runScript: (scriptLines) => runScript(scriptLines),
-    run: (input) => run(input),
+    run: (input, pane) => run(input, pane),
     panes: {
       split: (dir) => splitPane(dir),
       count: () => paneIds.value.length,
       clearActive: () => {
-        paneLines(activePane.value).length = 0
+        paneLines(runningPane ?? activePane.value).length = 0
       }
     },
     getCommands: () => commands
@@ -273,11 +289,13 @@ export function useTerminal() {
   // and warn on a full localStorage (see terminalStorage)
   wireTerminalStorage(ctx, { identityName, cwd })
 
-  const commands: Record<string, TerminalCommand> = {
-    ...createSystemCommands(ctx),
-    ...createContentCommands(ctx),
-    ...createFunCommands(ctx)
-  }
+  // no prototype: `constructor` must be a command that isn't found
+  const commands = Object.assign(
+    Object.create(null) as Record<string, TerminalCommand>,
+    createSystemCommands(ctx),
+    createContentCommands(ctx),
+    createFunCommands(ctx)
+  )
 
   const commandNames = Object.keys(commands).filter((name) => !commands[name]!.hidden)
 
@@ -289,30 +307,12 @@ export function useTerminal() {
    * Run one chain segment: parse/expand (pure), then execute with pipes,
    * redirect and the `| copy` sink. Returns whether the command succeeded
    * (printed no error line) so chains can short-circuit; async commands
-   * resolve to their status. `record` writes the expanded line to history —
-   * chains record the whole line once instead.
+   * resolve to their status.
    */
-  const runSegment = (
-    segment: string,
-    historyCtx: string[],
-    record: boolean
-  ): boolean | Promise<boolean> => {
+  const runSegment = (segment: string): boolean | Promise<boolean> => {
     runFailed = false
-    const plan = planRun(segment, {
-      aliases: ctx.aliases.value,
-      env: ctx.env.value,
-      history: historyCtx
-    })
-    if ('error' in plan) {
-      error(plan.error)
-      return false
-    }
-    const { commandLine, expanded, name, args, pipeStages, toClipboard, toPager, redirectFile, append } = plan
-    if (expanded) muted(commandLine) // echo what actually runs
-    if (record) {
-      history.value.push(commandLine)
-      saveHistory(history.value)
-    }
+    const { name, args, pipeStages, toClipboard, toPager, redirectFile, append } =
+      planRun(segment, { env: ctx.env.value })
 
     const command = commands[name.toLowerCase()]
     if (!command) {
@@ -333,9 +333,12 @@ export function useTerminal() {
 
     // capture the command's output to run through filters and/or a redirect
     const captured: TerminalLine[] = []
+    // a script line inside `sh x.sh > out` hands its own result on to the sink
+    // around it, so put that one back afterwards
+    const outerSink = sink
     sink = (line) => captured.push(line)
     const finish = () => {
-      sink = null
+      sink = outerSink
       let result = captured
       for (const stage of pipeStages) {
         const filtered = applyFilter(result, stage, makeLine)
@@ -345,20 +348,22 @@ export function useTerminal() {
         }
         result = filtered.lines
       }
-      if (toClipboard) {
-        const text = result.map((line) => stripHtml(line.text)).join('\n')
+      if (toClipboard && result.length) {
+        const text = result.map(lineText).join('\n')
         void writeClipboard(text)
           .then((ok) => ok
             ? muted(`copied ${result.length} line${result.length === 1 ? '' : 's'} to the clipboard`)
             : error('copy: the clipboard said no'))
         return
       }
+      // nothing but an error: leave the target alone rather than emptying it
+      if (runFailed && !result.length) return
       if (redirectFile) {
         const written = writeFileAt(
           ctx.files.value,
           ctx.fsCwd.value,
           redirectFile,
-          result.map((line) => stripHtml(line.text)).join('\n'),
+          result.map(lineText).join('\n'),
           append
         )
         if ('error' in written) return error(`lvsh: ${written.error}`)
@@ -367,7 +372,7 @@ export function useTerminal() {
       }
       if (toPager) {
         // page the output in a less-style takeover instead of dumping it
-        const textLines = result.flatMap((line) => stripHtml(line.text).split('\n'))
+        const textLines = result.flatMap((line) => lineText(line).split('\n'))
         if (!textLines.length) return muted('(no output)')
         startGame((callbacks) => createPager(textLines, callbacks), 'less')
         return
@@ -375,7 +380,7 @@ export function useTerminal() {
       if (!result.length) muted('(no output)')
       // route through writeToPane so a large piped result (e.g. `seq … | cat`)
       // still respects SCROLLBACK_MAX instead of pushing straight to the pane
-      result.forEach((line) => writeToPane(line))
+      result.forEach((line) => (outerSink ? outerSink(line) : writeToPane(line)))
     }
     try {
       const outcome = command.exec(args)
@@ -384,35 +389,37 @@ export function useTerminal() {
           () => { finish(); return !runFailed },
           // a rejected async command must still release the capture sink, or the
           // next queued command would write into this one's captured array
-          (err: unknown) => { sink = null; throw err }
+          (err: unknown) => { sink = outerSink; throw err }
         )
       }
       finish()
       return !runFailed
     } catch (err) {
-      sink = null
+      sink = outerSink
       throw err
     }
   }
 
-  const executeLine = async (trimmed: string, segments: ChainSegment[]) => {
-    if (segments.length === 1) {
-      await runSegment(trimmed, history.value, true)
-      return
-    }
-    // a chain records the full line once; `!!` inside segments expands against
-    // the history as it was before this line
-    const historySnapshot = [...history.value]
-    history.value.push(trimmed)
-    saveHistory(history.value)
+  /** Run a line's commands in order, honouring && / || / ; */
+  const runSegments = async (segments: ChainSegment[]) => {
     let ok = true
     let op: ChainOp | null = null
     for (const segment of segments) {
-      if (op === null || shouldRunNext(op, ok)) {
-        ok = await runSegment(segment.cmd, historySnapshot, false)
-      }
+      if (op === null || shouldRunNext(op, ok)) ok = await runSegment(segment.cmd)
       op = segment.op
     }
+  }
+
+  const executeLine = async (input: string) => {
+    const plan = planLine(input, { aliases: ctx.aliases.value, history: history.value })
+    if ('error' in plan) {
+      error(plan.error)
+      return
+    }
+    if (plan.expanded) muted(plan.commandLine) // echo what actually runs
+    history.value.push(plan.commandLine)
+    saveHistory(history.value)
+    await runSegments(plan.segments)
   }
 
   // Commands run one at a time. An async command (curl, weather, git log) emits
@@ -422,18 +429,22 @@ export function useTerminal() {
   // Chaining every line onto one promise keeps the capture sink to one owner.
   let runQueue: Promise<void> = Promise.resolve()
 
-  const run = (input: string) => {
+  const run = (input: string, pane = activePane.value) => {
     const trimmed = input.trim()
-    push('input', trimmed)
+    writeToPane({ id: lineId++, type: 'input', text: trimmed }, pane)
     if (!trimmed) return
-    const chain = splitChain(trimmed)
-    if ('error' in chain) {
-      error(chain.error)
-      return
-    }
-    runQueue = runQueue.then(() => executeLine(trimmed, chain.segments)).catch(() => {
-      // runSegment already surfaces command errors as lines; swallow unexpected
-      // throws so one bad command can't wedge the queue for every later one
+    const typedIn = session
+    runQueue = runQueue.then(() => {
+      runningPane = pane
+      runningSession = typedIn
+      return executeLine(trimmed)
+    }).catch(() => {
+      // a throw is a bug in a command: say something, and don't let it wedge
+      // the queue for every later one
+      error(shellError('that command crashed — sorry. (`bug` reports it)'))
+    }).finally(() => {
+      runningPane = null
+      runningSession = null
     })
   }
 
@@ -452,20 +463,14 @@ export function useTerminal() {
       for (const raw of scriptLines) {
         const trimmed = raw.trim()
         if (!trimmed || trimmed.startsWith('#')) continue
-        push('muted', `+ ${trimmed}`)
-        const chain = splitChain(trimmed)
-        if ('error' in chain) {
-          error(chain.error)
+        // the trace is for the screen, like sh -x: it stays out of `> file`
+        writeToPane({ id: lineId++, type: 'muted', text: `+ ${trimmed}` })
+        const plan = planLine(trimmed, { aliases: ctx.aliases.value, history: history.value })
+        if ('error' in plan) {
+          error(plan.error)
           continue
         }
-        let ok = true
-        let op: ChainOp | null = null
-        for (const segment of chain.segments) {
-          if (op === null || shouldRunNext(op, ok)) {
-            ok = await runSegment(segment.cmd, history.value, false)
-          }
-          op = segment.op
-        }
+        await runSegments(plan.segments)
       }
     } finally {
       scriptDepth--

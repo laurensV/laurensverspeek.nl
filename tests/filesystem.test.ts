@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseRedirect, resolvePath, dirEntries, writeFileAt, expandGlob, expandFileArgs, formatLongListing, renamePath, movePath, pruneNestedPaths } from '~/utils/terminal/filesystem'
+import { nodeAt, sanitizeFs, resolvePath, dirEntries, writeFileAt, expandGlob, expandFileArgs, formatLongListing, renamePath, movePath, pruneNestedPaths } from '~/utils/terminal/filesystem'
 import type { Filesystem } from '~/utils/terminal/filesystem'
 
 describe('writeFileAt', () => {
@@ -22,28 +22,6 @@ describe('writeFileAt', () => {
   it('errors when the parent directory is missing', () => {
     const res = writeFileAt({}, '', 'nope/file.txt', 'x')
     expect('error' in res && res.error).toContain('No such file or directory')
-  })
-})
-
-describe('parseRedirect', () => {
-  it('returns the joined text and no file when there is no redirect', () => {
-    expect(parseRedirect(['hello', 'world'])).toEqual({ text: 'hello world', file: null })
-  })
-
-  it('splits a spaced redirect', () => {
-    expect(parseRedirect(['hi', 'there', '>', 'notes.txt'])).toEqual({ text: 'hi there', file: 'notes.txt' })
-  })
-
-  it('splits an attached redirect', () => {
-    expect(parseRedirect(['hi', '>notes.txt'])).toEqual({ text: 'hi', file: 'notes.txt' })
-  })
-
-  it('handles a redirect with no preceding text', () => {
-    expect(parseRedirect(['>', 'empty'])).toEqual({ text: '', file: 'empty' })
-  })
-
-  it('treats a dangling > as no file', () => {
-    expect(parseRedirect(['hi', '>'])).toEqual({ text: 'hi', file: null })
   })
 })
 
@@ -243,5 +221,32 @@ describe('pruneNestedPaths', () => {
 
   it('prunes through deeper nesting', () => {
     expect(pruneNestedPaths(['a', 'a/b/c.txt', 'a/b'])).toEqual(['a'])
+  })
+})
+
+describe('hostile and odd names', () => {
+  it('finds only real nodes, never what every object inherits', () => {
+    expect(nodeAt({}, 'constructor')).toBeUndefined()
+    expect(writeFileAt({}, '', 'constructor/x', 'hi')).toEqual({ error: 'constructor/x: No such file or directory' })
+    expect(writeFileAt({}, '', 'constructor', 'hi')).toMatchObject({ files: { constructor: { dir: false, content: 'hi' } } })
+  })
+
+  it('keeps a file called __proto__ through a save and restore', () => {
+    const saved: unknown = JSON.parse('{"__proto__":{"dir":false,"content":"boo"}}')
+    expect(nodeAt(sanitizeFs(saved), '__proto__')).toEqual({ dir: false, content: 'boo' })
+  })
+
+  it('answers a pathological glob at once', () => {
+    const files = { ['a'.repeat(200)]: { dir: false, content: '' } }
+    const started = performance.now()
+    expect(expandGlob(files, '', `${'*a'.repeat(20)}*b`)).toEqual([])
+    expect(performance.now() - started).toBeLessThan(200)
+  })
+
+  it('globs heads, tails and middles without overlapping them', () => {
+    const files = Object.fromEntries(['aba', 'ab', 'axxba', 'notes/a.txt'].map((n) => [n, { dir: false, content: '' }]))
+    expect(expandGlob(files, '', 'ab*ba')).toEqual([])
+    expect(expandGlob(files, '', 'a*ba')).toEqual(['aba', 'axxba'])
+    expect(expandGlob(files, '', '*/*.txt')).toEqual(['notes/a.txt'])
   })
 })

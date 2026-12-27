@@ -1,6 +1,6 @@
 import type { TerminalCommand, TerminalContext } from '~/utils/terminal/types'
 import { groupCommands, relatedCommands } from '~/utils/terminal/helpGroups'
-import { resolvePath, pathCandidates } from '~/utils/terminal/filesystem'
+import { resolvePath, pathCandidates, nodeAt } from '~/utils/terminal/filesystem'
 import { storageWipe } from '~/utils/safeStorage'
 import { escapeHtml } from '~/utils/escapeHtml'
 
@@ -22,7 +22,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
           for (const cmd of group.commands) {
             push(
               'output',
-              `<span class="term-accent">${(cmd.usage ?? cmd.name).padEnd(24, ' ')}</span> ${cmd.description}`,
+              `<span class="term-accent">${escapeHtml((cmd.usage ?? cmd.name).padEnd(24, ' '))}</span> ${escapeHtml(cmd.description)}`,
               true
             )
           }
@@ -87,7 +87,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
           return
         }
         const [, name, target] = match
-        ctx.aliases.value = { ...ctx.aliases.value, [name!.toLowerCase()]: target!.replace(/^['"]|['"]$/g, '') }
+        ctx.aliases.value = { ...ctx.aliases.value, [name!.toLowerCase()]: target! }
         out(`alias ${name} → ${target}`)
       }
     },
@@ -98,7 +98,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
       argCandidates: () => Object.keys(ctx.aliases.value),
       exec: (args) => {
         const name = args[0]?.toLowerCase()
-        if (!name || !(name in ctx.aliases.value)) {
+        if (!name || !Object.hasOwn(ctx.aliases.value, name)) {
           error(`unalias: ${args[0] ?? ''}: not found`)
           return
         }
@@ -129,7 +129,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
           return
         }
         const [, name, value] = match
-        ctx.env.value = { ...ctx.env.value, [name!]: value!.replace(/^['"]|['"]$/g, '') }
+        ctx.env.value = { ...ctx.env.value, [name!]: value! }
         out(`${name}=${value}`)
       }
     },
@@ -137,6 +137,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
       category: 'system',
       usage: 'which <command>',
       description: 'Locate a command (builtin or alias)',
+      completesEveryArg: true,
       argCandidates: () => Object.keys(ctx.getCommands()).filter((n) => !ctx.getCommands()[n]!.hidden),
       exec: (args) => {
         if (!args.length) {
@@ -145,7 +146,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
         }
         for (const arg of args) {
           const name = arg.toLowerCase()
-          if (name in ctx.aliases.value) out(`${name}: aliased to '${ctx.aliases.value[name]}'`)
+          if (Object.hasOwn(ctx.aliases.value, name)) out(`${name}: aliased to '${ctx.aliases.value[name]}'`)
           else if (ctx.getCommands()[name]) out(`${name}: lvsh builtin`)
           else error(`which: no ${arg} in (lvsh builtins)`)
         }
@@ -192,7 +193,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
         const name = args[0]
         if (!name) return error('sh: usage: sh <script> — write one with echo and >')
         const path = resolvePath(ctx.fsCwd.value, name)
-        const node = ctx.files.value[path]
+        const node = nodeAt(ctx.files.value, path)
         if (!node) return error(`sh: ${name}: No such file or directory`)
         if (node.dir) return error(`sh: ${name}: Is a directory`)
         const scriptLines = node.content.split('\n')

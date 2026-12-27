@@ -1,12 +1,12 @@
 // Classic CLI toys for the terminal: cowsay, fortune and a mini figlet.
 
 export function cowsay(text: string): string {
-  const words = (text || 'moo?').split(/\s+/)
+  const words = (text.trim() || 'moo?').split(/\s+/)
   const lines: string[] = []
   let current = ''
   for (const word of words) {
     if ((current + ' ' + word).trim().length > 38) {
-      lines.push(current.trim())
+      if (current.trim()) lines.push(current.trim())
       current = word
     } else {
       current = `${current} ${word}`

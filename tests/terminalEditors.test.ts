@@ -134,3 +134,39 @@ describe('createVimEditor', () => {
     expect(state.content).toBe('top\nmiddle\nbottom!')
   })
 })
+
+describe('never losing unsaved text', () => {
+  const failing = (io: EditorIO): EditorIO => ({ ...io, write: () => false })
+
+  it('nano stays open when the save on exit fails', () => {
+    const { frames, ended, callbacks } = makeCallbacks()
+    const nano = createNanoEditor(failing(makeIo().io), callbacks)
+    type(nano, 'precious')
+    nano.onKey('ctrl+x')
+    nano.onKey('y')
+    expect(ended).toEqual([])
+    expect(frames.at(-1)).toContain('write failed')
+    expect(frames.at(-1)).toContain('precious')
+  })
+
+  it('ctrl+c cancels the nano exit prompt, and only quits a clean buffer', () => {
+    const { frames, callbacks } = makeCallbacks()
+    const nano = createNanoEditor(makeIo().io, callbacks)
+    expect(nano.onInterrupt?.()).toBe(false)
+    type(nano, 'x')
+    nano.onKey('ctrl+x')
+    expect(nano.onInterrupt?.()).toBe(true)
+    expect(frames.at(-1)).not.toContain('Save modified buffer?')
+  })
+
+  it('ctrl+c leaves vim insert mode instead of vim', () => {
+    const { frames, callbacks } = makeCallbacks()
+    const vim = createVimEditor(makeIo().io, callbacks)
+    expect(vim.onInterrupt?.()).toBe(false)
+    type(vim, 'ihello')
+    expect(vim.onInterrupt?.()).toBe(true)
+    expect(frames.at(-1)).not.toContain('INSERT')
+    expect(vim.onInterrupt?.()).toBe(true)
+    expect(frames.at(-1)).toContain(':q!')
+  })
+})

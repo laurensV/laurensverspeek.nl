@@ -144,18 +144,30 @@ export function createNanoEditor(io: EditorIO, { onFrame, onEnd }: GameCallbacks
 
   render()
 
+  const cancelExit = () => {
+    confirmExit = false
+    render()
+  }
+
   return {
+    acceptsText: true,
+    onInterrupt() {
+      if (!buffer.dirty) return false
+      status = confirmExit ? '' : '[ unsaved changes — ^X exits ]'
+      cancelExit()
+      return true
+    },
     onKey(key) {
       status = ''
       if (confirmExit) {
-        if (key === 'y') {
-          save()
-          onEnd([`nano: saved ${io.filename}`])
-        } else if (key === 'n') {
+        if (key.toLowerCase() === 'y') {
+          // a failed write keeps the editor open, with the text still in it
+          if (save()) onEnd([`nano: saved ${io.filename}`])
+          else cancelExit()
+        } else if (key.toLowerCase() === 'n') {
           onEnd([`nano: ${io.filename} left unsaved`])
-        } else if (key === 'ctrl+c' || key === 'Escape') {
-          confirmExit = false
-          render()
+        } else if (key === 'Escape') {
+          cancelExit()
         }
         return true
       }
@@ -164,7 +176,8 @@ export function createNanoEditor(io: EditorIO, { onFrame, onEnd }: GameCallbacks
         render()
         return true
       }
-      if (key === 'ctrl+x') {
+      // Escape too: a phone keyboard has no ctrl
+      if (key === 'ctrl+x' || key === 'Escape') {
         if (buffer.dirty) {
           confirmExit = true
           render()
@@ -180,7 +193,7 @@ export function createNanoEditor(io: EditorIO, { onFrame, onEnd }: GameCallbacks
       if (key === 'Enter') insertNewline(buffer)
       else if (key === 'Backspace') backspace(buffer)
       else if (key.length === 1) insertChar(buffer, key)
-      else return key !== 'Escape' ? false : true
+      else return false
       render()
       return true
     },
@@ -311,6 +324,19 @@ export function createVimEditor(io: EditorIO, { onFrame, onEnd }: GameCallbacks)
   render()
 
   return {
+    acceptsText: true,
+    onInterrupt() {
+      // like the real one: ctrl+c leaves insert mode, and never the editor
+      // while there is something to lose
+      if (mode === 'normal' && !buffer.dirty) return false
+      status = mode === 'normal' ? 'Type  :q!  and press <Enter> to abandon all changes' : ''
+      mode = 'normal'
+      command = ''
+      pending = ''
+      clampCol(buffer, false)
+      render()
+      return true
+    },
     onKey(key) {
       status = ''
       if (mode === 'command') {

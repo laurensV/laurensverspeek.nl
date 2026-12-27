@@ -40,6 +40,7 @@ export function createChatRoom(
   }
 
   return {
+    acceptsText: true,
     onKey(key) {
       if (key === 'Escape') {
         stop()

@@ -1,4 +1,5 @@
 import { shellError } from '~/utils/terminal/errors'
+import { BARE, quoteMask } from '~/utils/terminal/quotes'
 
 // Splits a command line on the shell chain operators `&&`, `||` and `;` —
 // pure, so the short-circuit semantics are unit-testable. Pipes (single `|`)
@@ -20,7 +21,7 @@ export const shouldRunNext = (op: ChainOp, prevOk: boolean) =>
 export function splitChain(input: string): { error: string } | { segments: ChainSegment[] } {
   const segments: ChainSegment[] = []
   let current = ''
-  let quote: '"' | "'" | null = null
+  const mask = quoteMask(input)
 
   const cut = (op: ChainOp): string | null => {
     const cmd = current.trim()
@@ -32,13 +33,7 @@ export function splitChain(input: string): { error: string } | { segments: Chain
 
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!
-    if (quote) {
-      if (ch === quote) quote = null
-      current += ch
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch
+    if (mask[i] !== BARE) {
       current += ch
       continue
     }
@@ -65,4 +60,22 @@ export function splitChain(input: string): { error: string } | { segments: Chain
   }
   if (last) segments.push({ cmd: last, op: null })
   return { segments }
+}
+
+/**
+ * Replace each command's leading alias with its target, on the raw text, and
+ * split again: an alias may itself hold pipes, chains and quotes
+ * (`alias x='pwd; ls | sort'`). One pass, so `alias ls='ls -l'` can't loop.
+ */
+export function expandAliases(
+  segments: ChainSegment[],
+  aliases: Record<string, string>
+): { error: string } | { segments: ChainSegment[] } {
+  const line = segments.map(({ cmd, op }) => {
+    const word = /^\S+/.exec(cmd)?.[0] ?? ''
+    const key = word.toLowerCase()
+    const expanded = Object.hasOwn(aliases, key) ? aliases[key]! + cmd.slice(word.length) : cmd
+    return op ? `${expanded} ${op}` : expanded
+  }).join(' ')
+  return splitChain(line)
 }

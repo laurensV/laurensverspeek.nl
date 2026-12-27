@@ -19,21 +19,24 @@ export type Filesystem = Record<string, FsNode>
 export const FS_KEY = 'lv-terminal-fs'
 let restored = false
 
+/**
+ * The node at a path, if there is one. Paths are whatever the visitor typed, so
+ * plain indexing would find `constructor` on every object.
+ */
+export const nodeAt = (fs: Filesystem, path: string): FsNode | undefined =>
+  Object.hasOwn(fs, path) ? fs[path] : undefined
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** Validate an untrusted storage payload into a clean user-layer map. */
 export function sanitizeFs(saved: unknown): Filesystem {
   if (!isRecord(saved)) return {}
-  const fs: Filesystem = {}
-  for (const [name, node] of Object.entries(saved)) {
-    if (node && typeof node === 'object'
-      && typeof (node as FsNode).dir === 'boolean'
-      && typeof (node as FsNode).content === 'string') {
-      fs[name] = { dir: (node as FsNode).dir, content: (node as FsNode).content }
-    }
-  }
-  return fs
+  // fromEntries defines every name as an own key, a file called __proto__ too
+  return Object.fromEntries(Object.entries(saved).flatMap(([name, node]) => {
+    if (!isRecord(node) || typeof node.dir !== 'boolean' || typeof node.content !== 'string') return []
+    return [[name, { dir: node.dir, content: node.content }]]
+  }))
 }
 
 /** Restore the saved filesystem once per session (null afterwards / off-client). */
@@ -87,13 +90,9 @@ export function dirEntries(fs: Filesystem, dir: string): { name: string, dir: bo
 }
 
 /**
- * Split `echo` arguments into the text and an optional `> file` redirect.
- * Handles `> file` and `>file`; anything after the `>` is the target name.
- */
-/**
  * Write `content` to `name` (resolved against `cwd`), returning the new
  * filesystem or an error. `append` concatenates onto any existing file. Shared
- * by the `echo` command and shell-level `>`/`>>` output redirection.
+ * by wget and shell-level `>`/`>>` output redirection.
  */
 export function writeFileAt(
   files: Filesystem,
@@ -105,35 +104,33 @@ export function writeFileAt(
   const path = resolvePath(cwd, name)
   if (!path) return { error: 'cannot write to the home directory' }
   const parent = path.split('/').slice(0, -1).join('/')
-  if (parent !== '' && files[parent]?.dir !== true) return { error: `${name}: No such file or directory` }
-  if (files[path]?.dir) return { error: `${name}: Is a directory` }
-  const existing = files[path]
+  if (parent !== '' && nodeAt(files, parent)?.dir !== true) return { error: `${name}: No such file or directory` }
+  const existing = nodeAt(files, path)
+  if (existing?.dir) return { error: `${name}: Is a directory` }
   const nextContent = append && existing ? `${existing.content}\n${content}` : content
   return { files: { ...files, [path]: { dir: false, content: nextContent } } }
-}
-
-export function parseRedirect(args: string[]): { text: string, file: string | null } {
-  const text: string[] = []
-  let file: string | null = null
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!
-    if (arg === '>') {
-      file = args[i + 1] ?? ''
-      break
-    }
-    if (arg.startsWith('>')) {
-      file = arg.slice(1) || (args[i + 1] ?? '')
-      break
-    }
-    text.push(arg)
-  }
-  return { text: text.join(' '), file: file || null }
 }
 
 /** True when an argument should be treated as a glob pattern. */
 export const isGlob = (arg: string) => arg.includes('*')
 
-const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Match one path segment against a pattern, `*` being any run of characters.
+ * Greedy left to right rather than a regex, which backtracks for ages on a
+ * pattern like `*a*a*a*a*b`. */
+const matchesSegment = (name: string, pattern: string): boolean => {
+  const [head = '', ...parts] = pattern.split('*')
+  const tail = parts.pop()
+  if (tail === undefined) return name === head
+  if (!name.startsWith(head) || !name.endsWith(tail)) return false
+  const end = name.length - tail.length
+  let at = head.length
+  for (const part of parts) {
+    const found = name.indexOf(part, at)
+    if (found === -1) return false
+    at = found + part.length
+  }
+  return at <= end
+}
 
 /**
  * Expand a glob against the filesystem. `*` matches within one path segment
@@ -141,9 +138,12 @@ const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  * Returns the matching home-relative paths, sorted; empty when nothing hits.
  */
 export function expandGlob(files: Filesystem, cwd: string, pattern: string): string[] {
-  const resolved = resolvePath(cwd, pattern)
-  const regex = new RegExp(`^${resolved.split('*').map(escapeRe).join('[^/]*')}$`)
-  return Object.keys(files).filter((path) => regex.test(path)).sort()
+  const wanted = resolvePath(cwd, pattern).split('/')
+  return Object.keys(files).filter((path) => {
+    const segments = path.split('/')
+    return segments.length === wanted.length
+      && segments.every((segment, i) => matchesSegment(segment, wanted[i]!))
+  }).sort()
 }
 
 /**
@@ -197,7 +197,7 @@ export function pathCandidates(
   const prefix = slash === -1 ? '' : partial.slice(0, slash + 1)
   const base = slash === -1 ? partial : partial.slice(slash + 1)
   const dir = prefix ? resolvePath(cwd, prefix) : cwd
-  if (prefix && dir !== '' && files[dir]?.dir !== true) return []
+  if (prefix && dir !== '' && nodeAt(files, dir)?.dir !== true) return []
   return dirEntries(files, dir)
     .filter((entry) => (opts.dirsOnly ? entry.dir : true))
     .filter((entry) => entry.name.startsWith(base))
@@ -215,14 +215,14 @@ export function renamePath(
   path: string,
   newName: string
 ): { files: Filesystem } | { error: string } {
-  const node = files[path]
+  const node = nodeAt(files, path)
   if (!node) return { error: `no such file: ${path}` }
   const clean = newName.trim().replace(/\/+$/, '')
   if (!clean || clean.includes('/')) return { error: 'names cannot be empty or contain /' }
   const parent = path.split('/').slice(0, -1).join('/')
   const target = parent ? `${parent}/${clean}` : clean
   if (target === path) return { files }
-  if (files[target]) return { error: `${clean} already exists` }
+  if (nodeAt(files, target)) return { error: `${clean} already exists` }
   const renamed: Filesystem = {}
   // a renamed node becomes the visitor's own (drops any seed flag — a sys
   // node wouldn't persist under its new name otherwise)
@@ -254,7 +254,7 @@ export function movePath(
   from: string,
   destDir: string
 ): { files: Filesystem, origins: string[] } | { error: string } {
-  if (!files[from]) return { error: `no such file: ${from}` }
+  if (!nodeAt(files, from)) return { error: `no such file: ${from}` }
   const name = from.split('/').pop()!
   const fromParent = from.split('/').slice(0, -1).join('/')
   if (destDir === fromParent) return { files, origins: [] } // already there
@@ -262,7 +262,7 @@ export function movePath(
     return { error: `can't move ${name} into itself` }
   }
   const target = destDir ? `${destDir}/${name}` : name
-  if (files[target]) return { error: `${name} already exists in that folder` }
+  if (nodeAt(files, target)) return { error: `${name} already exists in that folder` }
   // a moved copy is the visitor's own (drops the sys flag); origins get tombstoned
   const moved: Filesystem = {}
   const origins: string[] = []

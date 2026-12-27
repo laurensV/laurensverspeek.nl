@@ -3,14 +3,28 @@
 // they can be unit-tested directly (see tests/terminalPipeline.test.ts).
 
 import { runJq } from '~/utils/terminal/jq'
+import { BARE, quoteMask, tokenize } from '~/utils/terminal/quotes'
 
-export const stripHtml = (text: string) => text.replace(/<[^>]+>/g, '')
+// [^<>] (not [^>]): a long run of bare '<' must not rescan the rest of the text
+// from every one of them
+export const stripHtml = (text: string) => text.replace(/<[^<>]+>/g, '')
+
+/**
+ * What a transcript line says as plain text. Only `html` lines carry markup:
+ * their tags go and their entities are decoded. Any other line is literal, so
+ * `echo "<b>"` keeps its tag on the way into a file, a filter or the clipboard.
+ */
+export const lineText = (line: { text: string, html?: boolean }): string =>
+  line.html
+    ? stripHtml(line.text)
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+    : line.text
 
 /** Expand $VAR and ${VAR} from an environment map; unknown vars are left as-is. */
 export const expandEnv = (text: string, env: Record<string, string>) =>
   text.replace(/\$\{(\w+)\}|\$(\w+)/g, (match, braced: string | undefined, bare: string | undefined) => {
     const key = braced ?? bare ?? ''
-    return env[key] ?? match
+    return Object.hasOwn(env, key) ? env[key]! : match
   })
 
 export interface ParsedCommandLine {
@@ -25,23 +39,18 @@ export interface ParsedCommandLine {
  * so `echo "a > b"` prints its literal string instead of writing a file.
  */
 export function splitOutputRedirect(input: string): { command: string, file: string | null, append: boolean } {
-  // find the last unquoted '>' run, scanning with quote awareness
-  let quote: '"' | "'" | null = null
+  const mask = quoteMask(input)
+  // the last unquoted '>' run wins
   let redirectAt = -1
   let append = false
   for (let i = 0; i < input.length; i++) {
-    const ch = input[i]!
-    if (quote) {
-      if (ch === quote) quote = null
-    } else if (ch === '"' || ch === "'") {
-      quote = ch
-    } else if (ch === '>' && input[i - 1] === ' ') {
+    if (mask[i] === BARE && input[i] === '>' && input[i - 1] === ' ') {
       redirectAt = i
       append = input[i + 1] === '>'
     }
   }
   if (redirectAt === -1) return { command: input.trim(), file: null, append: false }
-  const file = input.slice(redirectAt + (append ? 2 : 1)).trim().split(/\s+/)[0] ?? ''
+  const file = tokenize(input.slice(redirectAt + (append ? 2 : 1)))[0] ?? ''
   if (!file) return { command: input.trim(), file: null, append: false }
   return { command: input.slice(0, redirectAt).trim(), file, append }
 }
@@ -52,16 +61,11 @@ export function splitOutputRedirect(input: string): { command: string, file: str
  * quote-aware `>` and chain-operator parsers).
  */
 function splitPipes(input: string): string[] {
+  const mask = quoteMask(input)
   const parts: string[] = []
-  let quote: '"' | "'" | null = null
   let start = 0
   for (let i = 0; i < input.length; i++) {
-    const ch = input[i]!
-    if (quote) {
-      if (ch === quote) quote = null
-    } else if (ch === '"' || ch === "'") {
-      quote = ch
-    } else if (ch === '|') {
+    if (mask[i] === BARE && input[i] === '|') {
       parts.push(input.slice(start, i))
       start = i + 1
     }
@@ -71,18 +75,12 @@ function splitPipes(input: string): string[] {
 }
 
 /**
- * Split a command line into command + pipe stages, resolving a leading alias.
- * Assumes env expansion already happened.
+ * Split a command line into command, dequoted args and (raw) pipe stages.
+ * Assumes alias and env expansion already happened.
  */
-export function parseCommandLine(
-  input: string,
-  aliases: Record<string, string>
-): ParsedCommandLine {
-  const [rawCommandPart = '', ...pipeStages] = splitPipes(input).map((part) => part.trim())
-  const [firstWord = '', ...restWords] = rawCommandPart.split(/\s+/).filter(Boolean)
-  const alias = aliases[firstWord.toLowerCase()]
-  const commandPart = alias ? [alias, ...restWords].join(' ') : rawCommandPart
-  const [name = '', ...args] = commandPart.split(/\s+/).filter(Boolean)
+export function parseCommandLine(input: string): ParsedCommandLine {
+  const [commandPart = '', ...pipeStages] = splitPipes(input).map((part) => part.trim())
+  const [name = '', ...args] = tokenize(commandPart)
   return { name, args, pipeStages }
 }
 
@@ -91,12 +89,12 @@ export function parseCommandLine(
  * line list, or an error string for an unknown/invalid stage. `createLine`
  * builds a fresh line (used by `wc`) so this stays generic over line shape.
  */
-export function applyFilter<T extends { text: string }>(
+export function applyFilter<T extends { text: string, html?: boolean }>(
   input: T[],
   stage: string,
   createLine: (text: string) => T
 ): { lines: T[] } | { error: string } {
-  const [name = '', ...rest] = stage.trim().split(/\s+/).filter(Boolean)
+  const [name = '', ...rest] = tokenize(stage)
   switch (name) {
     case 'grep': {
       // flags may be combined (-vn); everything else is the pattern
@@ -115,10 +113,10 @@ export function applyFilter<T extends { text: string }>(
       }
       const kept: { line: T, n: number }[] = []
       input.forEach((line, i) => {
-        if (matches(stripHtml(line.text)) !== invert) kept.push({ line, n: i + 1 })
+        if (matches(lineText(line)) !== invert) kept.push({ line, n: i + 1 })
       })
       if (countOnly) return { lines: [createLine(String(kept.length))] }
-      if (number) return { lines: kept.map(({ line, n }) => createLine(`${n}:${stripHtml(line.text)}`)) }
+      if (number) return { lines: kept.map(({ line, n }) => createLine(`${n}:${lineText(line)}`)) }
       return { lines: kept.map(({ line }) => line) }
     }
     case 'head':
@@ -131,18 +129,34 @@ export function applyFilter<T extends { text: string }>(
       if (count === 0) return { lines: [] }
       return { lines: name === 'head' ? input.slice(0, count) : input.slice(-count) }
     }
-    case 'wc':
+    case 'wc': {
+      // lines by default (-l), -w counts words, -c characters
+      const flags = rest.filter((token) => token.startsWith('-')).join('')
+      const texts = input.map(lineText)
+      if (flags.includes('w')) {
+        return { lines: [createLine(String(texts.reduce((n, text) => n + text.split(/\s+/).filter(Boolean).length, 0)))] }
+      }
+      if (flags.includes('c')) {
+        return { lines: [createLine(String(texts.reduce((n, text) => n + text.length + 1, 0)))] }
+      }
       return { lines: [createLine(String(input.length))] }
+    }
     case 'sort': {
-      // -r reverse, -u drop duplicates (keeping original line formatting)
-      const reverse = rest.includes('-r')
-      const unique = rest.includes('-u')
-      let sorted = [...input].sort((a, b) => stripHtml(a.text).localeCompare(stripHtml(b.text)))
+      // -n by leading number, -r reverse, -u drop duplicates (keeping original
+      // line formatting); flags may be combined (-rn)
+      const flags = rest.filter((token) => token.startsWith('-')).join('')
+      const reverse = flags.includes('r')
+      const unique = flags.includes('u')
+      const numeric = flags.includes('n')
+      const leadingNumber = (text: string) => Number.parseFloat(text) || 0
+      let sorted = [...input].sort((a, b) =>
+        (numeric ? leadingNumber(lineText(a)) - leadingNumber(lineText(b)) : 0)
+        || lineText(a).localeCompare(lineText(b)))
       if (reverse) sorted.reverse()
       if (unique) {
         const seen = new Set<string>()
         sorted = sorted.filter((line) => {
-          const key = stripHtml(line.text)
+          const key = lineText(line)
           if (seen.has(key)) return false
           seen.add(key)
           return true
@@ -159,10 +173,10 @@ export function applyFilter<T extends { text: string }>(
       let firstOfRun: T | null = null
       const flush = () => {
         if (firstOfRun === null) return
-        out.push(count ? createLine(`${String(run).padStart(4)} ${stripHtml(firstOfRun.text)}`) : firstOfRun)
+        out.push(count ? createLine(`${String(run).padStart(4)} ${lineText(firstOfRun)}`) : firstOfRun)
       }
       for (const line of input) {
-        const key = stripHtml(line.text)
+        const key = lineText(line)
         if (key === prevKey) {
           run++
         } else {
@@ -177,8 +191,8 @@ export function applyFilter<T extends { text: string }>(
     }
     case 'jq': {
       // join the whole captured stream back into one JSON document, then query
-      const filter = rest.join(' ').replace(/^(['"])(.*)\1$/, '$2') || '.'
-      const json = input.map((line) => stripHtml(line.text)).join('\n')
+      const filter = rest.join(' ') || '.'
+      const json = input.map((line) => lineText(line)).join('\n')
       const result = runJq(filter, json)
       if (!result.ok) return { error: result.error }
       return { lines: result.lines.map(createLine) }

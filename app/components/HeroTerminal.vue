@@ -70,22 +70,31 @@ onUnmounted(() => clearTimeout(demoTimer))
 
 // typing a printable key on the focused hero card opens the real terminal and
 // carries the keystroke in as the start of a command
+let typedAhead = ''
 const onKey = (event: KeyboardEvent) => {
   if (event.key === 'Enter' || event.key === ' ') return // let the button click
   if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return
   event.preventDefault()
-  const key = event.key
+  // the overlay's code may still be loading: gather what is typed meanwhile and
+  // hand it over in one go, so no letter overwrites the one before it
+  typedAhead += event.key
+  if (typedAhead.length > 1) return
   open()
   // the terminal overlay is now lazily mounted, so its input can be a few frames
   // away (chunk load + mount), not just one tick — poll for it before filling
   const fill = (attempts = 0) => {
     const input = document.querySelector<HTMLInputElement>('#terminal-input')
     if (input) {
-      input.value = key
+      // the overlay may have taken the focus a frame earlier, so what is in the
+      // field by now was typed after this
+      input.value = typedAhead + input.value
+      typedAhead = ''
       input.dispatchEvent(new Event('input', { bubbles: true }))
       input.focus()
-    } else if (attempts < 60) {
+    } else if (attempts < 600) {
       requestAnimationFrame(() => fill(attempts + 1))
+    } else {
+      typedAhead = ''
     }
   }
   void nextTick(() => fill())

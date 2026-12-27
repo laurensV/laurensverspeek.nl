@@ -52,7 +52,7 @@ export function createWpmRace(
   const render = () => {
     const me = playerName || 'you'
     const rows: string[] = [
-      phase === 'ready' ? `WPM RACE vs ${foe} — fingers on keys…` : `WPM RACE vs ${foe}  (type the passage, q forfeits)`,
+      phase === 'ready' ? `WPM RACE vs ${foe} — fingers on keys…` : `WPM RACE vs ${foe}  (type the passage, esc forfeits)`,
       ''
     ]
     let offset = 0
@@ -119,8 +119,11 @@ export function createWpmRace(
   })
 
   return {
+    acceptsText: true,
     onKey(key) {
-      if (isQuitKey(key)) {
+      // in the race itself q is a letter of the passage: only esc leaves
+      const inRace = phase === 'ready' || phase === 'racing'
+      if (inRace ? key === 'Escape' : isQuitKey(key)) {
         finish([`wpm: ${phase === 'racing' ? 'race forfeited — your opponent coasts to the finish' : 'left the racetrack lobby'}`])
         return true
       }

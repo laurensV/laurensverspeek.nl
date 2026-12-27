@@ -1,6 +1,6 @@
 import type { TerminalCommand, TerminalContext } from '~/utils/terminal/types'
 import { projects } from '~/data/projects'
-import { resolvePath, dirEntries, isGlob, expandGlob, formatLongListing, pathCandidates } from '~/utils/terminal/filesystem'
+import { resolvePath, dirEntries, isGlob, expandGlob, formatLongListing, pathCandidates, nodeAt } from '~/utils/terminal/filesystem'
 import { postSlugCandidates, createPostTools } from '~/utils/terminal/postHelpers'
 
 // Commands over the home filesystem — which holds the site's own pages as
@@ -37,18 +37,20 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
         // globs read every match, head-style headers between files
         if (isGlob(args[0])) {
           const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, args[0])
-            .filter((path) => !ctx.files.value[path]?.dir)
+            .filter((path) => !nodeAt(ctx.files.value, path)?.dir)
           if (!matches.length) return error(`cat: ${args[0]}: No such file or directory`)
           for (const path of matches) {
             if (matches.length > 1) push('primary', `==> ${path} <==`)
-            const content = ctx.files.value[path]?.content
+            const content = nodeAt(ctx.files.value, path)?.content
             if (content) content.split('\n').forEach(out)
             else muted('(empty file)')
           }
           return
         }
         // a file the visitor created in their filesystem takes precedence
-        const node = ctx.files.value[resolvePath(ctx.fsCwd.value, args[0])]
+        const path = resolvePath(ctx.fsCwd.value, args[0])
+        if (!path) return error(`cat: ${args[0]}: Is a directory`)
+        const node = nodeAt(ctx.files.value, path)
         if (node) {
           if (node.dir) error(`cat: ${args[0]}: Is a directory`)
           else if (node.content) node.content.split('\n').forEach(out)
@@ -85,6 +87,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
         if (arg === '-') {
           if (previousDir === null) return error('cd: OLDPWD not set')
           const back = previousDir
+          if (back && !nodeAt(ctx.files.value, back)?.dir) return error(`cd: ${dirLabel(back)}: No such file or directory`)
           changeDir(back)
           out(dirLabel(back))
           return
@@ -100,7 +103,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
           changeDir('')
           return
         }
-        const node = ctx.files.value[target]
+        const node = nodeAt(ctx.files.value, target)
         if (node?.dir) {
           changeDir(target)
           return
@@ -118,7 +121,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
         const arg = args[0]
         if (!arg) return error('pushd: usage: pushd <dir>')
         const target = arg === '~' || arg === '/' ? '' : resolvePath(ctx.fsCwd.value, arg)
-        if (target !== '' && !ctx.files.value[target]?.dir) {
+        if (target !== '' && !nodeAt(ctx.files.value, target)?.dir) {
           return error(`pushd: no such directory: ${arg}`)
         }
         dirStack.push(ctx.fsCwd.value)
@@ -132,6 +135,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
       exec: () => {
         const top = dirStack.pop()
         if (top === undefined) return error('popd: directory stack empty')
+        if (top && !nodeAt(ctx.files.value, top)?.dir) return error(`popd: ${dirLabel(top)}: No such file or directory`)
         changeDir(top)
         out([top, ...[...dirStack].reverse()].map(dirLabel).join(' '))
       }
@@ -147,7 +151,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
         // `ls *.txt` narrows to glob matches
         if (target && isGlob(target)) {
           const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, target)
-            .map((path) => (ctx.files.value[path]?.dir ? `${path}/` : path))
+            .map((path) => (nodeAt(ctx.files.value, path)?.dir ? `${path}/` : path))
           if (!matches.length) return error(`ls: ${target}: No such file or directory`)
           out(matches.join('  '))
           return
@@ -156,7 +160,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
         let dir = ctx.fsCwd.value
         if (target && !(target === '~' || target === '/')) {
           const resolved = resolvePath(ctx.fsCwd.value, target)
-          const node = ctx.files.value[resolved]
+          const node = nodeAt(ctx.files.value, resolved)
           if (resolved !== '' && !node) return error(`ls: ${target}: No such file or directory`)
           if (resolved !== '' && !node!.dir) {
             if (long) formatLongListing([{ name: target.replace(/\/+$/, ''), dir: false, size: node!.content.length }]).slice(1).forEach(out)
@@ -174,7 +178,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
           const rows = entries.map((e) => ({
             name: e.name,
             dir: e.dir,
-            size: ctx.files.value[dir ? `${dir}/${e.name}` : e.name]?.content.length ?? 0
+            size: nodeAt(ctx.files.value, dir ? `${dir}/${e.name}` : e.name)?.content.length ?? 0
           }))
           formatLongListing(rows).forEach(out)
           return
@@ -183,18 +187,23 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
       }
     },
     tail: {
-      usage: 'tail [-f] <file>',
+      usage: 'tail [-n N] [-f] <file>',
       description: 'Show the end of a file (-f follows it live)',
       argCandidates: (partial) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
       exec: (args) => {
         const follow = args.includes('-f')
-        const name = args.find((arg) => !arg.startsWith('-'))
-        if (!name) return error('tail: usage: tail [-f] <file>')
-        const node = ctx.files.value[resolvePath(ctx.fsCwd.value, name)]
+        // -n 5, -n5 and the classic -5
+        const nIndex = args.indexOf('-n')
+        const short = args.map((arg) => /^-n?(\d+)$/.exec(arg)?.[1]).find(Boolean)
+        const count = Number(nIndex >= 0 ? args[nIndex + 1] : short ?? 10)
+        if (!Number.isInteger(count) || count < 0) return error(`tail: invalid number of lines: '${args[nIndex + 1] ?? ''}'`)
+        const name = args.find((arg, i) => !arg.startsWith('-') && (nIndex < 0 || i !== nIndex + 1))
+        if (!name) return error('tail: usage: tail [-n N] [-f] <file>')
+        const node = nodeAt(ctx.files.value, resolvePath(ctx.fsCwd.value, name))
         if (!node) return error(`tail: cannot open '${name}' for reading: No such file or directory`)
         if (node.dir) return error(`tail: error reading '${name}': Is a directory`)
         const lines = node.content ? node.content.split('\n') : []
-        lines.slice(-10).forEach(out)
+        lines.slice(Math.max(0, lines.length - count)).forEach(out)
         if (!follow) return
         // follow mode: stream plausible log lines until the visitor quits
         muted(`==> following ${name} (a friendly daemon writes to it) — press q to stop <==`)

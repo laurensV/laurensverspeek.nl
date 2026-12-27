@@ -1,5 +1,5 @@
 import type { TerminalCommand, TerminalContext } from '~/utils/terminal/types'
-import { parseRedirect, resolvePath, expandFileArgs, writeFileAt, pathCandidates } from '~/utils/terminal/filesystem'
+import { resolvePath, expandFileArgs, writeFileAt, pathCandidates, nodeAt } from '~/utils/terminal/filesystem'
 import { markSeedsDeleted, restoreSeeds, hasSeedsUnder, isSysPath } from '~/utils/terminal/siteFs'
 import type { EditorIO } from '~/utils/terminalEditors'
 
@@ -16,7 +16,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
   // a path can only be created if its parent directory already exists
   const parentExists = (path: string) => {
     const parent = path.split('/').slice(0, -1).join('/')
-    return parent === '' || ctx.files.value[parent]?.dir === true
+    return parent === '' || nodeAt(ctx.files.value, parent)?.dir === true
   }
   // path completion for the file-writing commands
   const completePaths = (partial: string) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial)
@@ -24,10 +24,10 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
   // file access for the editors (nano/vim) over the home filesystem
   const editorIo = (name: string): EditorIO | { error: string } => {
     const path = resolvePath(ctx.fsCwd.value, name)
-    if (!path || ctx.files.value[path]?.dir) return { error: `${name}: is a directory` }
+    if (!path || nodeAt(ctx.files.value, path)?.dir) return { error: `${name}: is a directory` }
     return {
       filename: name,
-      read: () => ctx.files.value[path]?.content ?? '',
+      read: () => nodeAt(ctx.files.value, path)?.content ?? '',
       write: (content) => {
         const written = writeFileAt(ctx.files.value, ctx.fsCwd.value, name, content)
         if ('error' in written) return false
@@ -54,14 +54,14 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
   // shared cp/mv (files only): copy a node to dest, and for mv drop the source
   const copyOrMoveOne = (cmd: 'cp' | 'mv', srcName: string, dstName: string) => {
     const src = resolvePath(ctx.fsCwd.value, srcName)
-    const node = ctx.files.value[src]
+    const node = nodeAt(ctx.files.value, src)
     if (!node) return error(`${cmd}: cannot stat '${srcName}': No such file or directory`)
     if (node.dir) return error(`${cmd}: omitting directory '${srcName}'`)
     let dst = resolvePath(ctx.fsCwd.value, dstName)
     const base = src.split('/').pop()
     // a directory destination keeps the source's filename — including the home
     // root (`~`, `.`, `/`), which resolves to '' and holds files too
-    if (ctx.files.value[dst]?.dir) dst = `${dst}/${base}`
+    if (nodeAt(ctx.files.value, dst)?.dir) dst = `${dst}/${base}`
     else if (!dst) dst = base ?? ''
     if (!dst) return error(`${cmd}: cannot write to the home directory`)
     if (src === dst) return
@@ -80,7 +80,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
     if (expanded.length < 2) return error(`${cmd}: missing file operand`)
     const dstName = expanded.at(-1)!
     const sources = expanded.slice(0, -1)
-    if (sources.length > 1 && !ctx.files.value[resolvePath(ctx.fsCwd.value, dstName)]?.dir) {
+    if (sources.length > 1 && !nodeAt(ctx.files.value, resolvePath(ctx.fsCwd.value, dstName))?.dir) {
       return error(`${cmd}: target '${dstName}' is not a directory`)
     }
     for (const srcName of sources) copyOrMoveOne(cmd, srcName, dstName)
@@ -96,28 +96,31 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'system',
       usage: 'echo <text> [> file]',
       description: 'Print text — or write it to a file with >',
-      exec: (args) => {
-        const { text, file } = parseRedirect(args)
-        if (file) {
-          // writeFileAt owns all the guards (missing parent, directory target)
-          const written = writeFileAt(ctx.files.value, ctx.fsCwd.value, file, text)
-          if ('error' in written) return error(`echo: ${written.error}`)
-          ctx.files.value = written.files
-          return
-        }
-        out(text)
-      }
+      // the redirect is the shell's business (see splitOutputRedirect)
+      exec: (args) => out(args.join(' '))
     },
     mkdir: {
       category: 'files',
-      usage: 'mkdir <name>',
-      description: 'Create a directory',
+      usage: 'mkdir [-p] <name>',
+      description: 'Create a directory (-p creates its parents too)',
       exec: (args) => {
-        const name = args[0]
+        const parents = args.includes('-p')
+        const name = args.find((arg) => !arg.startsWith('-'))
         if (!name) return error('mkdir: missing operand')
         const path = resolvePath(ctx.fsCwd.value, name)
         if (!path) return error('mkdir: cannot create the home directory')
-        if (ctx.files.value[path]) return error(`mkdir: cannot create directory '${name}': File exists`)
+        if (parents) {
+          const chain = path.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'))
+          const file = chain.find((dir) => nodeAt(ctx.files.value, dir)?.dir === false)
+          if (file) return error(`mkdir: cannot create directory '${name}': ${file} is a file`)
+          const missing = chain.filter((dir) => !nodeAt(ctx.files.value, dir))
+          ctx.files.value = {
+            ...ctx.files.value,
+            ...Object.fromEntries(missing.map((dir) => [dir, { dir: true, content: '' }]))
+          }
+          return
+        }
+        if (nodeAt(ctx.files.value, path)) return error(`mkdir: cannot create directory '${name}': File exists`)
         if (!parentExists(path)) return error(`mkdir: cannot create directory '${name}': No such file or directory`)
         ctx.files.value = { ...ctx.files.value, [path]: { dir: true, content: '' } }
       }
@@ -126,12 +129,13 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       hidden: true,
       usage: 'chmod <mode> <file>',
       description: 'Change file permissions (in spirit)',
+      completesEveryArg: true,
       argCandidates: completePaths,
       exec: (args) => {
         const [mode, name] = args
         if (!mode || !name) return error('chmod: usage: chmod <mode> <file>')
         const path = resolvePath(ctx.fsCwd.value, name)
-        if (!path || !ctx.files.value[path]) return error(`chmod: cannot access '${name}': No such file or directory`)
+        if (!path || !nodeAt(ctx.files.value, path)) return error(`chmod: cannot access '${name}': No such file or directory`)
         if (mode === '777') muted(`chmod: '${name}' is now world-writable. living dangerously, i see.`)
         else if (mode === '000') muted(`chmod: '${name}' locked down to nobody. not even you. brave.`)
         else out(`chmod: set mode ${mode} on ${name} (well, this is a browser, but the vibe is set)`)
@@ -147,7 +151,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
         const path = resolvePath(ctx.fsCwd.value, name)
         if (!path) return error('touch: cannot touch the home directory')
         if (!parentExists(path)) return error(`touch: cannot touch '${name}': No such file or directory`)
-        if (!ctx.files.value[path]) {
+        if (!nodeAt(ctx.files.value, path)) {
           ctx.files.value = { ...ctx.files.value, [path]: { dir: false, content: '' } }
         }
       }
@@ -156,6 +160,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'files',
       usage: 'rm <file>',
       description: 'Remove a file or directory (into the lvOS recycle bin)',
+      completesEveryArg: true,
       argCandidates: completePaths,
       exec: (args) => {
         const rawName = args.find((arg) => !arg.startsWith('-'))
@@ -217,6 +222,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'files',
       usage: 'cp <source> <dest>',
       description: 'Copy a file',
+      completesEveryArg: true,
       argCandidates: completePaths,
       exec: (args) => copyOrMove('cp', args)
     },
@@ -224,6 +230,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'files',
       usage: 'mv <source> <dest>',
       description: 'Move or rename a file',
+      completesEveryArg: true,
       argCandidates: completePaths,
       exec: (args) => copyOrMove('mv', args)
     },

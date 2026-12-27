@@ -32,7 +32,7 @@
 <script setup lang="ts">
 import { profile } from '~/data/profile'
 
-const { isOpen, close, lines, greet, run } = useTerminal()
+const { isOpen, close, lines, greet, run, panes } = useTerminal()
 const { pending } = useTerminalLauncher()
 const { name } = useIdentity()
 
@@ -49,7 +49,9 @@ onMounted(() => {
   // terminal right after a lazy open. poll briefly since the input renders a tick
   // or two into the mount.
   const focusInput = (attempts = 0) => {
-    const input = document.querySelector<HTMLInputElement>('#terminal-input')
+    // the pane that was active last time still is (ids as in TerminalPanes)
+    const id = panes.active.value
+    const input = document.querySelector<HTMLInputElement>(id ? `#terminal-input-${id}` : '#terminal-input')
     if (input) input.focus()
     else if (attempts < 30) requestAnimationFrame(() => focusInput(attempts + 1))
   }
@@ -62,7 +64,7 @@ watch(pending, (queue) => {
   if (!queue.length) return
   greetIfFresh()
   pending.value = []
-  queue.forEach(run)
+  queue.forEach((command) => run(command))
 }, { immediate: true })
 // closing unmounts the overlay: make sure the active game stops and the tab title
 // is restored on every close path (Esc, `exit`, the shim, clicking away)

@@ -19,11 +19,6 @@ const JQ_SOURCES: Record<string, () => unknown> = {
   profile: () => profile,
   projects: () => projects.map((p) => ({ slug: p.slug, title: p.title, category: p.category, tech: p.tech, year: p.year }))
 }
-// strip one pair of matching surrounding quotes (args aren't dequoted upstream)
-const dequote = (s: string) =>
-  s.length >= 2 && ((s[0] === '"' && s.at(-1) === '"') || (s[0] === "'" && s.at(-1) === "'"))
-    ? s.slice(1, -1)
-    : s
 
 // Appearance, session theater and the other one-offs: theme, fonts, git, ssh.
 
@@ -350,10 +345,9 @@ export function createMiscCommands(ctx: TerminalContext): Record<string, Termina
         }
         push('primary', 'clipboard history — newest first')
         items.forEach((entry, index) => {
-          // clipboard text is user-derived, so escape it before out() (v-html)
           const oneLine = entry.text.replace(/\s+/g, ' ').trim()
           const preview = oneLine.length > 60 ? `${oneLine.slice(0, 57)}…` : oneLine
-          out(`  ${String(index + 1).padStart(2)}  ${escapeHtml(preview)}`)
+          out(`  ${String(index + 1).padStart(2)}  ${preview}`)
         })
         muted('`clip <n>` copies an entry again')
       }
@@ -494,10 +488,12 @@ export function createMiscCommands(ctx: TerminalContext): Record<string, Termina
             const commits = await loadGitHistory().catch(() => null)
             if (!commits) return error('git: could not load the commit history')
             const oneline = rest.includes('--oneline')
+            // -n 5, -n5 and -5; without one --oneline shows everything
             const flagIndex = rest.indexOf('-n')
-            const limit = oneline
-              ? undefined
-              : flagIndex >= 0 ? (Number(rest[flagIndex + 1]) || 15) : 15
+            const asked = flagIndex >= 0
+              ? rest[flagIndex + 1]
+              : rest.map((arg) => /^-n?(\d+)$/.exec(arg)?.[1]).find(Boolean)
+            const limit = Number(asked) || (oneline ? undefined : 15)
             for (const line of formatGitLog(commits, { oneline, limit })) push(line.type, line.text, line.html)
             return
           }
@@ -549,7 +545,7 @@ export function createMiscCommands(ctx: TerminalContext): Record<string, Termina
             }
             out(`Note: switching to '${ref}'.`)
             out('')
-            out(`HEAD is now at ${target.source} ${escapeHtml(target.subject)}`)
+            out(`HEAD is now at ${target.source} ${target.subject}`)
             // if the ref wasn't itself a deploy, say which deploy actually shipped
             // it (compare lowercased — resolveRef matched the ref case-insensitively)
             const refLc = ref.toLowerCase()
@@ -572,6 +568,7 @@ export function createMiscCommands(ctx: TerminalContext): Record<string, Termina
       category: 'content',
       usage: "jq '<filter>' <resume|profile|projects>",
       description: "Query the site's own JSON (a small jq subset)",
+      completesEveryArg: true,
       examples: [
         "jq '.basics.name' resume",
         "jq '.work[].name' resume",
@@ -587,11 +584,11 @@ export function createMiscCommands(ctx: TerminalContext): Record<string, Termina
           return
         }
         // the source is whichever arg names a known document; the rest is the filter
-        const sourceName = [...args].reverse().find((a) => a in JQ_SOURCES)
+        const sourceName = [...args].reverse().find((a) => Object.hasOwn(JQ_SOURCES, a))
         if (!sourceName) {
           return error(`jq: no source — name one of ${Object.keys(JQ_SOURCES).join(', ')} (or pipe JSON in from curl/cat)`)
         }
-        const filter = dequote(args.filter((a) => a !== sourceName).join(' ').trim()) || '.'
+        const filter = args.filter((a) => a !== sourceName).join(' ').trim() || '.'
         const json = JSON.stringify(JQ_SOURCES[sourceName]!())
         const result = runJq(filter, json)
         if (!result.ok) return error(result.error)

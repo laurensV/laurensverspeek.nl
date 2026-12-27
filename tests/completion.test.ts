@@ -14,6 +14,7 @@ const commands: Record<string, TerminalCommand> = {
   cd: cmd({ argCandidates: () => ['about', 'blog', 'contact'] }),
   colorscheme: cmd({ argCandidates: () => ['amber', 'cyan', 'emerald'] })
 }
+commands.cp = cmd({ completesEveryArg: true, argCandidates: (partial) => ['a.txt', 'b.txt'].filter((n) => n.startsWith(partial)) })
 const names = Object.keys(commands)
 
 describe('completeInput', () => {
@@ -23,7 +24,7 @@ describe('completeInput', () => {
   })
 
   it('completes command names, sorted, with a trailing space', () => {
-    expect(completeInput('c', names, commands)).toEqual(['cat ', 'cd ', 'colorscheme '])
+    expect(completeInput('c', names, commands)).toEqual(['cat ', 'cd ', 'colorscheme ', 'cp '])
   })
 
   it('is case-insensitive on the command name', () => {
@@ -48,5 +49,10 @@ describe('completeInput', () => {
     expect(completeInput('cat TO', names, commands)).toEqual(['cat TODO.md'])
     // and the command name still folds
     expect(completeInput('CAT TO', names, commands)).toEqual(['cat TODO.md'])
+  })
+
+  it('completes later arguments for commands that take several', () => {
+    expect(completeInput('cp a.txt b', names, commands)).toEqual(['cp a.txt b.txt'])
+    expect(completeInput('cd about b', names, commands)).toEqual([])
   })
 })

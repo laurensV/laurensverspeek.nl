@@ -74,6 +74,7 @@
         <button @pointerdown.prevent @click="gameKey(' ')">space</button>
         <button @pointerdown.prevent @click="gameKey('Enter')">↵</button>
         <button @pointerdown.prevent @click="gameKey('q')">q</button>
+        <button @pointerdown.prevent @click="gameKey('Escape')">esc</button>
       </template>
       <template v-else>
         <button @pointerdown.prevent @click="autocomplete">tab</button>
@@ -230,6 +231,7 @@ const interruptKey = (): boolean => {
   const inputSelecting = el instanceof HTMLInputElement && el.selectionStart !== el.selectionEnd
   if (window.getSelection()?.toString() || inputSelecting) return false
   if (searchMode.value) cancelSearch()
+  if (activeGame.value?.onInterrupt?.()) return true
   interrupt(input.value)
   input.value = ''
   historyIndex.value = -1
@@ -280,7 +282,13 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     }
   }
 
-  onSearchKey(event, submit)
+  if (onSearchKey(event, submit)) return
+
+  // selecting output to copy leaves the focus on the page itself: Escape must
+  // still close the terminal, and typing must still land in the prompt
+  if (document.activeElement !== document.body || event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.key === 'Escape') onEscape()
+  else if (event.key.length === 1) focusInput()
 })
 
 // refocus when a game ends — and, for a text game, focus the capture field so

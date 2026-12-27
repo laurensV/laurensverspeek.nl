@@ -13,6 +13,7 @@ const CAM_H = 36
 
 // asciicam runs as a game (it owns the keyboard for q) drawing webcam frames
 async function startAsciiCam(ctx: TerminalContext): Promise<void> {
+  const session = ctx.session()
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
@@ -24,6 +25,12 @@ async function startAsciiCam(ctx: TerminalContext): Promise<void> {
   video.srcObject = stream
   video.muted = true
   await video.play().catch(() => {})
+  // the terminal was closed while the permission prompt was up: nobody is left
+  // to press q, so the camera must not stay on
+  if (ctx.session() !== session) {
+    stream.getTracks().forEach((track) => track.stop())
+    return
+  }
   const canvas = document.createElement('canvas')
   canvas.width = CAM_W
   canvas.height = CAM_H

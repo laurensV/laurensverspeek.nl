@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { cowsay, figlet, fortune } from '~/utils/terminalToys'
 
 describe('cowsay', () => {
+  it('copes with spaces only and with one endless word', () => {
+    expect(cowsay('   ')).toContain('moo?')
+    expect(cowsay('x'.repeat(60)).split('\n')[1]).toBe(`< ${'x'.repeat(60)} >`)
+  })
+
   it('puts short text in a single-line bubble and draws the cow', () => {
     const out = cowsay('moo')
     expect(out).toContain('< moo >')

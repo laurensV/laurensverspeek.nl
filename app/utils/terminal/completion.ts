@@ -29,9 +29,13 @@ export function completeInput(
   const space = trimmed.indexOf(' ')
   const name = trimmed.slice(0, space).toLowerCase()
   const partial = trimmed.slice(space + 1).trimStart()
-  const candidates = commands[name]?.argCandidates?.(partial) ?? []
+  const command = Object.hasOwn(commands, name) ? commands[name] : undefined
+  // `cp a.txt b⇥` completes the last word and keeps the ones before it
+  const kept = command?.completesEveryArg ? partial.slice(0, partial.lastIndexOf(' ') + 1) : ''
+  const word = partial.slice(kept.length)
+  const candidates = command?.argCandidates?.(word) ?? []
   return candidates
-    .filter((candidate) => candidate.toLowerCase().startsWith(partial.toLowerCase()))
+    .filter((candidate) => candidate.toLowerCase().startsWith(word.toLowerCase()))
     .sort()
-    .map((candidate) => `${name} ${candidate}`)
+    .map((candidate) => `${name} ${kept}${candidate}`)
 }

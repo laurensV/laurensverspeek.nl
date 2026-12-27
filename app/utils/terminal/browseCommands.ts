@@ -1,6 +1,7 @@
 import { PAGES, type TerminalCommand, type TerminalContext } from '~/utils/terminal/types'
 import { projects, categories, type ProjectCategory } from '~/data/projects'
-import { dirEntries, resolvePath, pathCandidates } from '~/utils/terminal/filesystem'
+import { dirEntries, resolvePath, pathCandidates, nodeAt } from '~/utils/terminal/filesystem'
+import { escapeHtml } from '~/utils/escapeHtml'
 import { searchSections } from '~/utils/terminal/search'
 import { postSlug, postSlugCandidates, createPostTools } from '~/utils/terminal/postHelpers'
 
@@ -39,7 +40,7 @@ export function createBrowseCommands(ctx: TerminalContext): Record<string, Termi
       exec: (args) => {
         const arg = args[0]
         if (!arg) return error(`goto: where to? Try: ${GOTO_PAGES.join(', ')}`)
-        const page = arg.replace(/^\/|\/$/g, '').toLowerCase()
+        const page = arg.replace(/^\/|\/$/g, '').toLowerCase() || 'home'
         if (!GOTO_PAGES.includes(page)) {
           return error(`goto: no such page: ${arg} — try: ${GOTO_PAGES.join(', ')}`)
         }
@@ -135,7 +136,7 @@ export function createBrowseCommands(ctx: TerminalContext): Record<string, Termi
               return
             }
             for (const hit of hits) {
-              push('output', `<span class="term-accent">${hit.slug}</span>  ${hit.heading}`, true)
+              push('output', `<span class="term-accent">${hit.slug}</span>  ${escapeHtml(hit.heading)}`, true)
               push('muted', `  ${hit.snippetHtml}`, true)
             }
             muted(`\n${hits.length} match${hits.length === 1 ? '' : 'es'} — read one with 'blog <name>'.`)
@@ -151,7 +152,7 @@ export function createBrowseCommands(ctx: TerminalContext): Record<string, Termi
       exec: (args) => {
         // resolve against the cwd, exactly like ls/cd/cat do
         const root = resolvePath(ctx.fsCwd.value, args[0] ?? '.')
-        if (root && ctx.files.value[root]?.dir !== true) {
+        if (root && nodeAt(ctx.files.value, root)?.dir !== true) {
           return error(`tree: ${args[0] ?? root}: No such directory`)
         }
         let dirs = 0
