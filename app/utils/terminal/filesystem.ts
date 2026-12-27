@@ -219,6 +219,7 @@ export function renamePath(
   if (!node) return { error: `no such file: ${path}` }
   const clean = newName.trim().replace(/\/+$/, '')
   if (!clean || clean.includes('/')) return { error: 'names cannot be empty or contain /' }
+  if (clean === '.' || clean === '..') return { error: `${clean} is not a name` }
   const parent = path.split('/').slice(0, -1).join('/')
   const target = parent ? `${parent}/${clean}` : clean
   if (target === path) return { files }
@@ -261,6 +262,7 @@ export function movePath(
   if (destDir === from || destDir.startsWith(`${from}/`)) {
     return { error: `can't move ${name} into itself` }
   }
+  if (destDir && nodeAt(files, destDir)?.dir !== true) return { error: `no such folder: ${destDir}` }
   const target = destDir ? `${destDir}/${name}` : name
   if (nodeAt(files, target)) return { error: `${name} already exists in that folder` }
   // a moved copy is the visitor's own (drops the sys flag); origins get tombstoned

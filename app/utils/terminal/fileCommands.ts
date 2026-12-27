@@ -20,59 +20,104 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
   }
   const dirLabel = (dir: string) => (dir === '' ? '~' : `~/${dir}`)
 
+  const catOne = (name: string) => {
+    // globs read every match, head-style headers between files
+    if (isGlob(name)) {
+      const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, name)
+        .filter((path) => !nodeAt(ctx.files.value, path)?.dir)
+      if (!matches.length) return error(`cat: ${name}: No such file or directory`)
+      for (const path of matches) {
+        if (matches.length > 1) push('primary', `==> ${path} <==`)
+        const content = nodeAt(ctx.files.value, path)?.content
+        if (content) content.split('\n').forEach(out)
+        else muted('(empty file)')
+      }
+      return
+    }
+    // a file the visitor created in their filesystem takes precedence
+    const path = resolvePath(ctx.fsCwd.value, name)
+    if (!path) return error(`cat: ${name}: Is a directory`)
+    const node = nodeAt(ctx.files.value, path)
+    if (node) {
+      if (node.dir) error(`cat: ${name}: Is a directory`)
+      else if (node.content) node.content.split('\n').forEach(out)
+      else muted('(empty file)')
+      return
+    }
+    const query = name.toLowerCase().replace(/\.md$/, '')
+    const project = projects.find(
+      (p) => p.slug === query || p.title.toLowerCase().includes(query)
+    )
+    if (!project) {
+      // not a project — maybe it's a blog post
+      return readPost(query, (q) => error(`cat: ${q}: No such file or directory`))
+    }
+    push('primary', `# ${project.title}`)
+    muted(`${project.year ?? ''}${project.year && project.role ? ' · ' : ''}${project.role ?? ''}`)
+    for (const paragraph of project.story ?? [project.description]) {
+      out('')
+      out(paragraph)
+    }
+    out('')
+    link(`Read in style → /projects/${project.slug}`, `/projects/${project.slug}`)
+  }
+
+  const lsOne = (target: string | undefined, long: boolean) => {
+    // `ls *.txt` narrows to glob matches
+    if (target && isGlob(target)) {
+      const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, target)
+        .map((path) => (nodeAt(ctx.files.value, path)?.dir ? `${path}/` : path))
+      if (!matches.length) return error(`ls: ${target}: No such file or directory`)
+      out(matches.join('  '))
+      return
+    }
+    // `ls <dir>` lists that directory; `ls <file>` echoes the file
+    let dir = ctx.fsCwd.value
+    if (target && !(target === '~' || target === '/')) {
+      const resolved = resolvePath(ctx.fsCwd.value, target)
+      const node = nodeAt(ctx.files.value, resolved)
+      if (resolved !== '' && !node) return error(`ls: ${target}: No such file or directory`)
+      if (resolved !== '' && !node!.dir) {
+        if (long) formatLongListing([{ name: target.replace(/\/+$/, ''), dir: false, size: node!.content.length }]).slice(1).forEach(out)
+        else out(target)
+        return
+      }
+      dir = resolved
+    } else if (target) {
+      dir = ''
+    }
+    const entries = dirEntries(ctx.files.value, dir)
+      .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
+    // `ls -l`: a long listing with (playful) perms, sizes and dates
+    if (long) {
+      const rows = entries.map((e) => ({
+        name: e.name,
+        dir: e.dir,
+        size: nodeAt(ctx.files.value, dir ? `${dir}/${e.name}` : e.name)?.content.length ?? 0
+      }))
+      formatLongListing(rows).forEach(out)
+      return
+    }
+    out(entries.length ? entries.map((e) => (e.dir ? `${e.name}/` : e.name)).join('  ') : '(empty)')
+  }
+
   return {
     cat: {
       category: 'files',
-      usage: 'cat <file>',
+      usage: 'cat <file…>',
       description: 'Read a file (blog posts and projects are files too)',
+      completesEveryArg: true,
       argCandidates: (partial) => [
         ...pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
         ...(partial.includes('/') ? [] : [...projects.map((p) => p.slug), ...postSlugCandidates()])
       ],
-      exec: (args) => {
-        if (!args[0]) {
+      exec: async (args) => {
+        if (!args.length) {
           error(`Usage: cat <name> — run 'ls', 'projects' or 'blog' to see what's readable.`)
           return
         }
-        // globs read every match, head-style headers between files
-        if (isGlob(args[0])) {
-          const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, args[0])
-            .filter((path) => !nodeAt(ctx.files.value, path)?.dir)
-          if (!matches.length) return error(`cat: ${args[0]}: No such file or directory`)
-          for (const path of matches) {
-            if (matches.length > 1) push('primary', `==> ${path} <==`)
-            const content = nodeAt(ctx.files.value, path)?.content
-            if (content) content.split('\n').forEach(out)
-            else muted('(empty file)')
-          }
-          return
-        }
-        // a file the visitor created in their filesystem takes precedence
-        const path = resolvePath(ctx.fsCwd.value, args[0])
-        if (!path) return error(`cat: ${args[0]}: Is a directory`)
-        const node = nodeAt(ctx.files.value, path)
-        if (node) {
-          if (node.dir) error(`cat: ${args[0]}: Is a directory`)
-          else if (node.content) node.content.split('\n').forEach(out)
-          else muted('(empty file)')
-          return
-        }
-        const query = args[0].toLowerCase().replace(/\.md$/, '')
-        const project = projects.find(
-          (p) => p.slug === query || p.title.toLowerCase().includes(query)
-        )
-        if (!project) {
-          // not a project — maybe it's a blog post
-          return readPost(query, (q) => error(`cat: ${q}: No such file or directory`))
-        }
-        push('primary', `# ${project.title}`)
-        muted(`${project.year ?? ''}${project.year && project.role ? ' · ' : ''}${project.role ?? ''}`)
-        for (const paragraph of project.story ?? [project.description]) {
-          out('')
-          out(paragraph)
-        }
-        out('')
-        link(`Read in style → /projects/${project.slug}`, `/projects/${project.slug}`)
+        // one after the other: a post may still have to load
+        for (const name of args) await catOne(name)
       }
     },
     cd: {
@@ -142,48 +187,20 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
     },
     ls: {
       category: 'files',
-      usage: 'ls [-l] [dir|pattern]',
+      usage: 'ls [-l] [dir|pattern…]',
       description: 'List a directory (the current one by default)',
+      completesEveryArg: true,
       argCandidates: (partial) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
       exec: (args) => {
         const long = args.includes('-l') || args.includes('-la') || args.includes('-al')
-        const target = args.find((a) => !a.startsWith('-'))
-        // `ls *.txt` narrows to glob matches
-        if (target && isGlob(target)) {
-          const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, target)
-            .map((path) => (nodeAt(ctx.files.value, path)?.dir ? `${path}/` : path))
-          if (!matches.length) return error(`ls: ${target}: No such file or directory`)
-          out(matches.join('  '))
-          return
-        }
-        // `ls <dir>` lists that directory; `ls <file>` echoes the file
-        let dir = ctx.fsCwd.value
-        if (target && !(target === '~' || target === '/')) {
-          const resolved = resolvePath(ctx.fsCwd.value, target)
-          const node = nodeAt(ctx.files.value, resolved)
-          if (resolved !== '' && !node) return error(`ls: ${target}: No such file or directory`)
-          if (resolved !== '' && !node!.dir) {
-            if (long) formatLongListing([{ name: target.replace(/\/+$/, ''), dir: false, size: node!.content.length }]).slice(1).forEach(out)
-            else out(target)
-            return
-          }
-          dir = resolved
-        } else if (target) {
-          dir = ''
-        }
-        const entries = dirEntries(ctx.files.value, dir)
-          .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
-        // `ls -l`: a long listing with (playful) perms, sizes and dates
-        if (long) {
-          const rows = entries.map((e) => ({
-            name: e.name,
-            dir: e.dir,
-            size: nodeAt(ctx.files.value, dir ? `${dir}/${e.name}` : e.name)?.content.length ?? 0
-          }))
-          formatLongListing(rows).forEach(out)
-          return
-        }
-        out(entries.length ? entries.map((e) => (e.dir ? `${e.name}/` : e.name)).join('  ') : '(empty)')
+        const targets = args.filter((a) => !a.startsWith('-'))
+        if (targets.length < 2) return lsOne(targets[0], long)
+        targets.forEach((target, i) => {
+          const isDir = !isGlob(target) && nodeAt(ctx.files.value, resolvePath(ctx.fsCwd.value, target))?.dir
+          if (isDir && i) out('')
+          if (isDir) out(`${target}:`)
+          lsOne(target, long)
+        })
       }
     },
     tail: {

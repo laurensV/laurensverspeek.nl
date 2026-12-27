@@ -159,6 +159,8 @@ describe('renamePath', () => {
     expect(renamePath(base(), 'a.txt', 'x/y')).toHaveProperty('error')
     expect(renamePath(base(), 'a.txt', '  ')).toHaveProperty('error')
     expect(renamePath(base(), 'ghost.txt', 'x')).toHaveProperty('error')
+    expect(renamePath(base(), 'a.txt', '..')).toHaveProperty('error')
+    expect(renamePath(base(), 'a.txt', '.')).toHaveProperty('error')
   })
 })
 
@@ -168,6 +170,11 @@ describe('movePath', () => {
     docs: { dir: true, content: '' },
     'docs/deep.txt': { dir: false, content: 'dd' },
     inbox: { dir: true, content: '' }
+  })
+
+  it('refuses a folder that is not there (any more), or is a file', () => {
+    expect(movePath(base(), 'a.txt', 'gone')).toHaveProperty('error')
+    expect(movePath(base(), 'inbox', 'a.txt')).toHaveProperty('error')
   })
 
   it('moves a file into a folder, keeping its basename', () => {

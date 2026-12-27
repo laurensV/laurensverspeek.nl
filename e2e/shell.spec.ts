@@ -136,6 +136,23 @@ test('a game that was still loading does not start in a closed terminal', async 
   await expect(page.locator('.game-frame')).toHaveCount(0)
 })
 
+test('mkdir, touch, ls and cat take more than one name', async ({ page }) => {
+  await openTerminal(page)
+  await run(page, 'mkdir one two')
+  await run(page, 'touch one/a.txt two/b.txt')
+  await run(page, 'echo first > f1 && echo second > f2')
+  await run(page, 'clear')
+  await run(page, 'ls one two')
+  const out = page.locator('.terminal-output')
+  await expect(out).toContainText('one:')
+  await expect(out).toContainText('a.txt')
+  await expect(out).toContainText('two:')
+  await expect(out).toContainText('b.txt')
+  await run(page, 'cat f1 f2')
+  await expect(out).toContainText('first')
+  await expect(out).toContainText('second')
+})
+
 test.describe('hero card', () => {
   test('fast typing on the card arrives complete', async ({ page }) => {
     await page.goto('/')

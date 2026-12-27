@@ -86,6 +86,34 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
     for (const srcName of sources) copyOrMoveOne(cmd, srcName, dstName)
   }
 
+  const makeDir = (name: string, parents: boolean) => {
+    const path = resolvePath(ctx.fsCwd.value, name)
+    if (!path) return error('mkdir: cannot create the home directory')
+    if (parents) {
+      const chain = path.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'))
+      const file = chain.find((dir) => nodeAt(ctx.files.value, dir)?.dir === false)
+      if (file) return error(`mkdir: cannot create directory '${name}': ${file} is a file`)
+      const missing = chain.filter((dir) => !nodeAt(ctx.files.value, dir))
+      ctx.files.value = {
+        ...ctx.files.value,
+        ...Object.fromEntries(missing.map((dir) => [dir, { dir: true, content: '' }]))
+      }
+      return
+    }
+    if (nodeAt(ctx.files.value, path)) return error(`mkdir: cannot create directory '${name}': File exists`)
+    if (!parentExists(path)) return error(`mkdir: cannot create directory '${name}': No such file or directory`)
+    ctx.files.value = { ...ctx.files.value, [path]: { dir: true, content: '' } }
+  }
+
+  const touchOne = (name: string) => {
+    const path = resolvePath(ctx.fsCwd.value, name)
+    if (!path) return error('touch: cannot touch the home directory')
+    if (!parentExists(path)) return error(`touch: cannot touch '${name}': No such file or directory`)
+    if (!nodeAt(ctx.files.value, path)) {
+      ctx.files.value = { ...ctx.files.value, [path]: { dir: false, content: '' } }
+    }
+  }
+
   return {
     pwd: {
       category: 'files',
@@ -101,28 +129,13 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
     },
     mkdir: {
       category: 'files',
-      usage: 'mkdir [-p] <name>',
-      description: 'Create a directory (-p creates its parents too)',
+      usage: 'mkdir [-p] <name…>',
+      description: 'Create directories (-p creates its parents too)',
       exec: (args) => {
         const parents = args.includes('-p')
-        const name = args.find((arg) => !arg.startsWith('-'))
-        if (!name) return error('mkdir: missing operand')
-        const path = resolvePath(ctx.fsCwd.value, name)
-        if (!path) return error('mkdir: cannot create the home directory')
-        if (parents) {
-          const chain = path.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'))
-          const file = chain.find((dir) => nodeAt(ctx.files.value, dir)?.dir === false)
-          if (file) return error(`mkdir: cannot create directory '${name}': ${file} is a file`)
-          const missing = chain.filter((dir) => !nodeAt(ctx.files.value, dir))
-          ctx.files.value = {
-            ...ctx.files.value,
-            ...Object.fromEntries(missing.map((dir) => [dir, { dir: true, content: '' }]))
-          }
-          return
-        }
-        if (nodeAt(ctx.files.value, path)) return error(`mkdir: cannot create directory '${name}': File exists`)
-        if (!parentExists(path)) return error(`mkdir: cannot create directory '${name}': No such file or directory`)
-        ctx.files.value = { ...ctx.files.value, [path]: { dir: true, content: '' } }
+        const names = args.filter((arg) => !arg.startsWith('-'))
+        if (!names.length) return error('mkdir: missing operand')
+        for (const name of names) makeDir(name, parents)
       }
     },
     chmod: {
@@ -143,17 +156,11 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
     },
     touch: {
       category: 'files',
-      usage: 'touch <name>',
-      description: 'Create an empty file',
+      usage: 'touch <name…>',
+      description: 'Create empty files',
       exec: (args) => {
-        const name = args[0]
-        if (!name) return error('touch: missing file operand')
-        const path = resolvePath(ctx.fsCwd.value, name)
-        if (!path) return error('touch: cannot touch the home directory')
-        if (!parentExists(path)) return error(`touch: cannot touch '${name}': No such file or directory`)
-        if (!nodeAt(ctx.files.value, path)) {
-          ctx.files.value = { ...ctx.files.value, [path]: { dir: false, content: '' } }
-        }
+        if (!args.length) return error('touch: missing file operand')
+        for (const name of args) touchOne(name)
       }
     },
     rm: {
