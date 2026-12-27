@@ -27,7 +27,6 @@ import { addToGallery } from '~/utils/gallery'
 const CAM_W = 72
 const CAM_H = 30
 
-const colorMode = useColorMode()
 const running = ref(false)
 const failed = ref(false)
 const snapped = ref(false)
@@ -40,26 +39,35 @@ const grab = document.createElement('canvas')
 grab.width = CAM_W
 grab.height = CAM_H
 
+// one request at a time, and none that outlives the window: the browser asks
+// for permission in its own time, and a camera nobody can turn off must not
+// stay on
+let starting = false
+let closed = false
 const start = async () => {
+  if (starting) return
+  starting = true
   failed.value = false
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
   } catch {
     failed.value = true
     return
+  } finally {
+    starting = false
   }
   video = document.createElement('video')
   video.srcObject = stream
   video.muted = true
   await video.play().catch(() => {})
+  if (closed) return stop()
   running.value = true
   const context = grab.getContext('2d', { willReadFrequently: true })!
-  const dark = colorMode.value !== 'light'
   const tick = () => {
     if (video) {
       context.drawImage(video, 0, 0, CAM_W, CAM_H)
       const { data } = context.getImageData(0, 0, CAM_W, CAM_H)
-      frame.value = framePixelsToAscii(data, CAM_W, CAM_H, dark)
+      frame.value = framePixelsToAscii(data, CAM_W, CAM_H)
     }
     raf = requestAnimationFrame(tick)
   }
@@ -94,7 +102,10 @@ const snap = () => {
   }
 }
 
-onUnmounted(stop)
+onUnmounted(() => {
+  closed = true
+  stop()
+})
 </script>
 
 <style scoped lang="scss">

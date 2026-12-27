@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { TYPES } from '../scripts/static-server.mjs'
+import type { AddressInfo } from 'node:net'
+import { TYPES, createStaticServer } from '../scripts/static-server.mjs'
 
 // the e2e static server and the time-machine service worker each keep an
 // extension→MIME map; they drifted once (webm/mp4/webmanifest missing from the
@@ -21,6 +22,20 @@ const tmTypes = (): Record<string, string> => {
   }
   return map
 }
+
+describe('static-server', () => {
+  it('answers a malformed url and keeps running', async () => {
+    const server = createStaticServer(fileURLToPath(new URL('../public', import.meta.url)))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    try {
+      expect((await fetch(`${base}/%E0%A4%A`)).status).toBe(400)
+      expect((await fetch(`${base}/robots.txt`)).status).toBe(200)
+    } finally {
+      server.close()
+    }
+  })
+})
 
 describe('static-server / sw-timemachine MIME maps', () => {
   it('the static server covers every extension the service worker knows', () => {

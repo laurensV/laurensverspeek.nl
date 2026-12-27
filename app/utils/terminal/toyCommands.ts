@@ -35,14 +35,13 @@ async function startAsciiCam(ctx: TerminalContext): Promise<void> {
   canvas.width = CAM_W
   canvas.height = CAM_H
   const context = canvas.getContext('2d', { willReadFrequently: true })!
-  const dark = ctx.colorMode.value !== 'light'
 
   ctx.startGame((callbacks): GameHandle => {
     let raf = 0
     const tick = () => {
       context.drawImage(video, 0, 0, CAM_W, CAM_H)
       const { data } = context.getImageData(0, 0, CAM_W, CAM_H)
-      callbacks.onFrame(framePixelsToAscii(data, CAM_W, CAM_H, dark))
+      callbacks.onFrame(framePixelsToAscii(data, CAM_W, CAM_H))
       raf = requestAnimationFrame(tick)
     }
     const stop = () => {

@@ -54,7 +54,14 @@ const tryFile = async (path) => {
 /** @param {string} root the directory to serve */
 export function createStaticServer(root) {
   return createServer(async (req, res) => {
-    const url = decodeURIComponent((req.url ?? '/').split('?')[0])
+    let url
+    try {
+      url = decodeURIComponent((req.url ?? '/').split('?')[0])
+    } catch { // '/%E0%A4%A' is not a path; answer it instead of stopping the server
+      res.statusCode = 400
+      res.end('bad request')
+      return
+    }
     const candidate = join(root, url)
 
     // resolve the file, or fall back through index.html → 200.html SPA shell.

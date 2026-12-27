@@ -12,15 +12,14 @@ export function luminanceToChar(lum: number, ramp = ASCII_RAMP): string {
 
 /**
  * Convert RGBA pixel data (row-major, `width` wide) to ASCII rows. Mirrored
- * horizontally so it reads like a mirror. `invert` flips the ramp for dark UIs.
+ * horizontally so it reads like a mirror. Bright pixels get the densest glyphs:
+ * both places that show this draw light text on a dark screen, in either theme.
  */
 export function framePixelsToAscii(
   pixels: Uint8ClampedArray,
   width: number,
-  height: number,
-  invert = false
+  height: number
 ): string {
-  const ramp = invert ? [...ASCII_RAMP].reverse().join('') : ASCII_RAMP
   const rows: string[] = []
   for (let y = 0; y < height; y++) {
     let row = ''
@@ -28,7 +27,7 @@ export function framePixelsToAscii(
       const i = (y * width + x) * 4
       // Rec. 601 luma
       const lum = 0.299 * pixels[i]! + 0.587 * pixels[i + 1]! + 0.114 * pixels[i + 2]!
-      row += luminanceToChar(lum, ramp)
+      row += luminanceToChar(lum)
     }
     rows.push(row)
   }

@@ -20,10 +20,4 @@ describe('framePixelsToAscii', () => {
     expect(out[0]).toBe(ASCII_RAMP.at(-1)) // white
     expect(out[1]).toBe(ASCII_RAMP[0]) // black
   })
-
-  it('invert flips the ramp for dark backgrounds', () => {
-    const out = framePixelsToAscii(pixels, 2, 1, true)
-    expect(out[0]).toBe(ASCII_RAMP[0]) // white now maps to the dark-ramp start
-    expect(out[1]).toBe(ASCII_RAMP.at(-1))
-  })
 })
