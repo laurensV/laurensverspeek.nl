@@ -25,7 +25,7 @@
         <button class="build-hash" :title="`git show ${config.public.buildHash}`" @click="showBuild">
           {{ config.public.buildHash }}
         </button>
-        · <NuxtLink to="/changelog" class="build-changelog">changelog</NuxtLink>
+        · <!-- the whole history is a large page: only fetch it when asked --><NuxtLink to="/changelog" class="build-changelog" :prefetch="false">changelog</NuxtLink>
         · <NuxtLink to="/keyboard" class="build-shortcuts">shortcuts</NuxtLink>
         · <button type="button" class="build-bug" @click="reportBug">found a bug?</button>
       </p>

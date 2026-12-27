@@ -76,6 +76,7 @@
 
 <script setup lang="ts">
 import { tagHue } from '~/utils/tagHue'
+import { formatPostDate as formatDate } from '~/utils/postDate'
 
 const ogImage = `${SITE_URL}/og/page-blog.png`
 useSeo({
@@ -86,11 +87,8 @@ useSeo({
 })
 
 const { data: posts, pending, error } = await useAsyncData('blog-posts', () =>
-  queryCollection('blog').order('date', 'DESC').all()
+  queryCollection('blog').select('path', 'title', 'description', 'date', 'tags').order('date', 'DESC').all()
 )
-
-const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 // tag filtering, kept shareable in the URL (?tag=games); clicking the active
 // tag (or [clear]) removes the filter again

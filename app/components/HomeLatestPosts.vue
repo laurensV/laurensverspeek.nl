@@ -37,14 +37,16 @@
 </template>
 
 <script setup lang="ts">
+import { formatPostDate } from '~/utils/postDate'
+
 // The three most recent blog posts on the homepage; the section hides itself if
 // the blog is empty or the fetch fails.
 const { data: latestPosts, pending: pendingPosts } = useLazyAsyncData('latest-posts', () =>
-  queryCollection('blog').order('date', 'DESC').limit(3).all()
+  queryCollection('blog').select('path', 'title', 'date').order('date', 'DESC').limit(3).all()
 )
 
 const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' })
+  formatPostDate(date, 'en-US', { year: 'numeric', month: 'short', day: '2-digit' })
 </script>
 
 <style scoped lang="scss">

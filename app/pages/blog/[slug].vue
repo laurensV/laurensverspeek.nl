@@ -71,6 +71,7 @@
 <script setup lang="ts">
 import { tagHue } from '~/utils/tagHue'
 import { readingTimeMinutes } from '~/utils/readingTime'
+import { formatPostDate as formatDate } from '~/utils/postDate'
 
 const route = useRoute()
 
@@ -100,12 +101,12 @@ if (!post.value) {
 }
 
 const { data: surround } = await useAsyncData(`blog-surround-${slugParam}`, () =>
-  queryCollectionItemSurroundings('blog', route.path, { fields: ['title'] })
+  queryCollectionItemSurroundings('blog', route.path, { fields: ['title'] }).order('date', 'ASC')
 )
 
 // related posts: others sharing the most tags with this one (up to 3)
 const { data: allPosts } = await useAsyncData('blog-all-tags', () =>
-  queryCollection('blog').order('date', 'DESC').all()
+  queryCollection('blog').select('path', 'title', 'tags', 'date').order('date', 'DESC').all()
 )
 const related = computed(() => {
   const tags = new Set(post.value?.tags ?? [])
@@ -155,13 +156,6 @@ const share = async () => {
     return
   }
   await copy(url)
-}
-
-const formatDate = (date: string) => {
-  const parsed = new Date(date)
-  // an override's frontmatter is hand-typed — show it verbatim if unparsable
-  if (Number.isNaN(parsed.getTime())) return date
-  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 // swipe between posts on touch, matching the on-screen order (older on the

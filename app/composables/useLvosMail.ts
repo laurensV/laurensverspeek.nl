@@ -112,6 +112,7 @@ export function useLvosMail() {
   if (import.meta.client && !postsRequested) {
     postsRequested = true
     void queryCollection('blog')
+      .select('path', 'title', 'description', 'date')
       .order('date', 'DESC')
       .all()
       .then((posts) => {
