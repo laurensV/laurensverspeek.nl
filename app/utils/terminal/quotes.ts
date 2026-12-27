@@ -31,21 +31,31 @@ export function quoteMask(input: string): Uint8Array {
   return mask
 }
 
-/** Split into words on unquoted whitespace, with the quote marks removed. */
-export function tokenize(input: string): string[] {
+interface Word { text: string, quotedStar: boolean }
+
+function splitWords(input: string): Word[] {
   const mask = quoteMask(input)
-  const words: string[] = []
-  let word: string | null = null
+  const words: Word[] = []
+  let word: Word | null = null
   for (let i = 0; i < input.length; i++) {
     if (mask[i] === DELIMITER) {
-      word ??= '' // "" is a real, empty argument
+      word ??= { text: '', quotedStar: false } // "" is a real, empty argument
     } else if (mask[i] === BARE && /\s/.test(input[i]!)) {
       if (word !== null) words.push(word)
       word = null
     } else {
-      word = (word ?? '') + input[i]!
+      word ??= { text: '', quotedStar: false }
+      word.text += input[i]!
+      if (mask[i] === QUOTED && input[i] === '*') word.quotedStar = true
     }
   }
   if (word !== null) words.push(word)
   return words
 }
+
+/** Split into words on unquoted whitespace, with the quote marks removed. */
+export const tokenize = (input: string): string[] => splitWords(input).map((word) => word.text)
+
+/** The words whose `*` stood in quotes and so means a star, not "every file". */
+export const quotedGlobs = (input: string): string[] =>
+  splitWords(input).filter((word) => word.quotedStar).map((word) => word.text)

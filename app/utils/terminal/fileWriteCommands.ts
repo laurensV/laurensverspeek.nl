@@ -76,7 +76,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
 
   // globs expand to multiple sources; then the destination must be a directory
   const copyOrMove = (cmd: 'cp' | 'mv', args: string[]) => {
-    const expanded = expandFileArgs(ctx.files.value, ctx.fsCwd.value, args)
+    const expanded = expandFileArgs(ctx.files.value, ctx.fsCwd.value, args, ctx.isGlob)
     if (expanded.length < 2) return error(`${cmd}: missing file operand`)
     const dstName = expanded.at(-1)!
     const sources = expanded.slice(0, -1)
@@ -180,7 +180,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
             return error('Nice try. I only just finished this website.')
           }
         }
-        const names = expandFileArgs(ctx.files.value, ctx.fsCwd.value, args).filter((arg) => !arg.startsWith('-'))
+        const names = expandFileArgs(ctx.files.value, ctx.fsCwd.value, args, ctx.isGlob).filter((arg) => !arg.startsWith('-'))
         if (!names.length) return error('rm: missing operand')
         let removedSiteContent = false
         // snapshot what existed at the start: removing a directory also removes

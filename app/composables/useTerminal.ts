@@ -13,7 +13,7 @@ import { loadHistory, saveHistory } from '~/utils/terminal/history'
 import { planLine, planRun } from '~/utils/terminal/planRun'
 import { shouldRunNext } from '~/utils/terminal/chain'
 import type { ChainOp, ChainSegment } from '~/utils/terminal/chain'
-import { writeFileAt } from '~/utils/terminal/filesystem'
+import { writeFileAt, isGlob } from '~/utils/terminal/filesystem'
 import { wireTerminalStorage } from '~/utils/terminal/terminalStorage'
 import { paneOrder, canSplit, nextFocus, focusAfterClose } from '~/utils/terminal/panes'
 import type { SplitDir } from '~/utils/terminal/panes'
@@ -95,6 +95,8 @@ export function useTerminal() {
   // the pane the running line was typed in: async output belongs there, even
   // when the focus has moved on by the time it arrives
   let runningPane: number | null = null
+  // quoted patterns of the running command (see RunPlan)
+  let literals: string[] = []
   // the terminal session the running line started in (see `session`)
   let runningSession: number | null = null
 
@@ -238,6 +240,7 @@ export function useTerminal() {
     exit,
     spin,
     isPiped: () => sink !== null,
+    isGlob: (arg) => isGlob(arg) && !literals.includes(arg),
     session: () => session,
     startGame,
     game,
@@ -311,8 +314,9 @@ export function useTerminal() {
    */
   const runSegment = (segment: string): boolean | Promise<boolean> => {
     runFailed = false
-    const { name, args, pipeStages, toClipboard, toPager, redirectFile, append } =
-      planRun(segment, { env: ctx.env.value })
+    const plan = planRun(segment, { env: ctx.env.value })
+    const { name, args, pipeStages, toClipboard, toPager, redirectFile, append } = plan
+    literals = plan.literals
 
     const command = commands[name.toLowerCase()]
     if (!command) {

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { quotedGlobs } from '~/utils/terminal/quotes'
 import { expandEnv, parseCommandLine, applyFilter, stripHtml, lineText, splitOutputRedirect } from '~/utils/terminal/pipeline'
 
 const line = (text: string): { text: string, html?: boolean } => ({ text })
@@ -17,6 +18,12 @@ describe('expandEnv', () => {
 
   it('handles multiple variables in one string', () => {
     expect(expandEnv('$USER lives at $HOME', env)).toBe('visitor lives at ~')
+  })
+})
+
+describe('quotedGlobs', () => {
+  it('finds the words whose star was quoted', () => {
+    expect(quotedGlobs('rm "*.txt" *.md \'a*\' "plain"')).toEqual(['*.txt', 'a*'])
   })
 })
 

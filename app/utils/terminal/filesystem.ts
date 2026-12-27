@@ -151,9 +151,14 @@ export function expandGlob(files: Filesystem, cwd: string, pattern: string): str
  * matches (home-absolute, so they resolve the same from any cwd); non-globs
  * and misses pass through untouched, like bash's default nullglob-off.
  */
-export function expandFileArgs(files: Filesystem, cwd: string, args: string[]): string[] {
+export function expandFileArgs(
+  files: Filesystem,
+  cwd: string,
+  args: string[],
+  isPattern: (arg: string) => boolean = isGlob
+): string[] {
   return args.flatMap((arg) => {
-    if (arg.startsWith('-') || !isGlob(arg)) return [arg]
+    if (arg.startsWith('-') || !isPattern(arg)) return [arg]
     const matches = expandGlob(files, cwd, arg)
     return matches.length ? matches.map((path) => `/${path}`) : [arg]
   })

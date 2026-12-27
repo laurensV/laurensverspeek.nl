@@ -1,6 +1,6 @@
 import type { TerminalCommand, TerminalContext } from '~/utils/terminal/types'
 import { projects } from '~/data/projects'
-import { resolvePath, dirEntries, isGlob, expandGlob, formatLongListing, pathCandidates, nodeAt } from '~/utils/terminal/filesystem'
+import { resolvePath, dirEntries, expandGlob, formatLongListing, pathCandidates, nodeAt } from '~/utils/terminal/filesystem'
 import { postSlugCandidates, createPostTools } from '~/utils/terminal/postHelpers'
 
 // Commands over the home filesystem — which holds the site's own pages as
@@ -22,7 +22,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
 
   const catOne = (name: string) => {
     // globs read every match, head-style headers between files
-    if (isGlob(name)) {
+    if (ctx.isGlob(name)) {
       const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, name)
         .filter((path) => !nodeAt(ctx.files.value, path)?.dir)
       if (!matches.length) return error(`cat: ${name}: No such file or directory`)
@@ -64,7 +64,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
 
   const lsOne = (target: string | undefined, long: boolean) => {
     // `ls *.txt` narrows to glob matches
-    if (target && isGlob(target)) {
+    if (target && ctx.isGlob(target)) {
       const matches = expandGlob(ctx.files.value, ctx.fsCwd.value, target)
         .map((path) => (nodeAt(ctx.files.value, path)?.dir ? `${path}/` : path))
       if (!matches.length) return error(`ls: ${target}: No such file or directory`)
@@ -196,7 +196,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
         const targets = args.filter((a) => !a.startsWith('-'))
         if (targets.length < 2) return lsOne(targets[0], long)
         targets.forEach((target, i) => {
-          const isDir = !isGlob(target) && nodeAt(ctx.files.value, resolvePath(ctx.fsCwd.value, target))?.dir
+          const isDir = !ctx.isGlob(target) && nodeAt(ctx.files.value, resolvePath(ctx.fsCwd.value, target))?.dir
           if (isDir && i) out('')
           if (isDir) out(`${target}:`)
           lsOne(target, long)

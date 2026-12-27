@@ -74,6 +74,9 @@ export interface TerminalContext {
   /** Whether the output is being captured (pipe, redirect, | copy) rather than
    * shown — commands leave their decoration out then, like curl's progress */
   isPiped: () => boolean
+  /** Whether an argument of the running command is a pattern (`*.txt`), and not
+   * a name with a star that was quoted */
+  isGlob: (arg: string) => boolean
   /** Changes whenever the terminal closes: compare before and after an await
    * the shell isn't waiting for, to notice that the terminal is gone */
   session: () => number

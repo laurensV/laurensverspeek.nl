@@ -1,4 +1,5 @@
 import { expandEnv, parseCommandLine, splitOutputRedirect } from '~/utils/terminal/pipeline'
+import { quotedGlobs } from '~/utils/terminal/quotes'
 import { expandHistory } from '~/utils/terminal/history'
 import { expandAliases, splitChain } from '~/utils/terminal/chain'
 import type { ChainSegment } from '~/utils/terminal/chain'
@@ -33,6 +34,8 @@ export function planLine(
 export interface RunPlan {
   name: string
   args: string[]
+  /** Arguments whose `*` was quoted: names, not patterns */
+  literals: string[]
   /** Pipe filter stages (grep/head/…), excluding a trailing `copy`/`less` */
   pipeStages: string[]
   /** True when the final pipe stage was `copy` (send to clipboard) */
@@ -55,6 +58,7 @@ export function planRun(segment: string, ctx: { env: Record<string, string> }): 
   return {
     name,
     args,
+    literals: quotedGlobs(cmdLine),
     pipeStages: toClipboard || toPager ? pipeStages.slice(0, -1) : pipeStages,
     toClipboard,
     toPager,

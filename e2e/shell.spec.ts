@@ -153,6 +153,16 @@ test('mkdir, touch, ls and cat take more than one name', async ({ page }) => {
   await expect(out).toContainText('second')
 })
 
+test('a quoted star is a name, not every file', async ({ page }) => {
+  await openTerminal(page)
+  await run(page, 'touch keep.txt')
+  await run(page, 'rm "*.txt"')
+  await expect(page.locator('.terminal-output')).toContainText("cannot remove '*.txt'")
+  await run(page, 'clear')
+  await run(page, 'ls *.txt')
+  await expect(page.locator('.terminal-output')).toContainText('keep.txt')
+})
+
 test.describe('hero card', () => {
   test('fast typing on the card arrives complete', async ({ page }) => {
     await page.goto('/')
