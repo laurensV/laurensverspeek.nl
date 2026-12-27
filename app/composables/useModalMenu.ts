@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 
 /**
  * Treat a full-screen menu as a modal dialog: freeze the page behind it, move
@@ -83,8 +84,12 @@ export function useModalMenu(
       lastFocused?.focus()
     }
   }, { immediate: true })
+  // a lazily mounted modal is unmounted by the very flag that closes it, before
+  // the watch above gets to run: give the focus back here as well
   onUnmounted(() => {
-    if (import.meta.client) unlockScroll()
+    if (!import.meta.client || !holding) return
+    unlockScroll()
+    lastFocused?.focus()
   })
 
   const onKeydown = (e: KeyboardEvent) => {
@@ -98,13 +103,22 @@ export function useModalMenu(
     const first = focusable[0]!
     const last = focusable[focusable.length - 1]!
     const active = document.activeElement
-    if (e.shiftKey && active === first) {
+    const outside = !container.value.contains(active)
+    if (e.shiftKey && (outside || active === first)) {
       e.preventDefault()
       last.focus()
-    } else if (!e.shiftKey && active === last) {
+    } else if (!e.shiftKey && (outside || active === last)) {
       e.preventDefault()
       first.focus()
     }
+  }
+
+  // a click on plain text inside the modal leaves the focus on the page itself,
+  // and then keys no longer pass through the modal
+  if (import.meta.client) {
+    useEventListener(document, 'keydown', (e: KeyboardEvent) => {
+      if (open.value && e.target === document.body) onKeydown(e)
+    })
   }
 
   return { onKeydown }

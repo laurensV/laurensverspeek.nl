@@ -95,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '@vueuse/core'
 import { profile } from '~/data/profile'
 
 const mobileMenu = ref(false)
@@ -118,6 +119,12 @@ const openTerminal = () => {
 // the mobile menu behaves as a modal dialog: scroll lock, focus trap, Escape
 const menuEl = ref<HTMLElement | null>(null)
 const { onKeydown: onMenuKeydown } = useModalMenu(mobileMenu, menuEl)
+
+// it holds the page still while it is open, so it must not stay open unseen:
+// after Back, or on a tablet turned to the width where the links fit the bar
+const route = useRoute()
+const isDesktopWidth = useMediaQuery('(min-width: 1024px)')
+watch([() => route.path, isDesktopWidth], () => (mobileMenu.value = false))
 
 // Brand: hovering "expands" the ~ into /home, the way a shell would.
 const { brandText, brandTyping, brandExpanded, expandBrand } = useBrandTyping()

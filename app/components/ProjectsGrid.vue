@@ -70,7 +70,9 @@ const countFor = (category: ProjectCategory) =>
 // in the tab order). Activation follows focus, the common tablist pattern.
 const filtersEl = ref<HTMLElement>()
 const tabValues = computed<(ProjectCategory | null)[]>(() => [null, ...categories.map((c) => c.value)])
+const hasModifier = (event: KeyboardEvent) => event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
 const onFilterKey = (event: KeyboardEvent) => {
+  if (hasModifier(event)) return // alt+← is the browser's Back
   if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
   const values = tabValues.value
@@ -90,7 +92,7 @@ const onFilterKey = (event: KeyboardEvent) => {
 const gridEl = ref<{ $el: HTMLElement } | HTMLElement>()
 const gridRoot = () => (gridEl.value && '$el' in gridEl.value ? gridEl.value.$el : gridEl.value)
 const onGridKey = (event: KeyboardEvent) => {
-  if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+  if (hasModifier(event) || !['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
   const root = gridRoot()
   const links = [...(root?.querySelectorAll<HTMLElement>('.project-thumb') ?? [])]
   if (!links.length) return
@@ -98,9 +100,11 @@ const onGridKey = (event: KeyboardEvent) => {
   const current = links.indexOf(active)
   if (current < 0) return
   event.preventDefault()
-  // columns = how many cards share the top row's offsetTop
-  const firstTop = links[0]!.offsetTop
-  const cols = Math.max(1, links.filter((el) => el.offsetTop === firstTop).length)
+  // columns = how many cards share the top row. Measured on the column around a
+  // card: the thumbs count their offset from their own card, so that is all the same
+  const topOf = (el: HTMLElement) => el.closest<HTMLElement>('.column')?.offsetTop
+  const firstTop = topOf(links[0]!)
+  const cols = Math.max(1, links.filter((el) => topOf(el) === firstTop).length)
   const delta = event.key === 'ArrowRight' ? 1
     : event.key === 'ArrowLeft' ? -1
       : event.key === 'ArrowDown' ? cols : -cols

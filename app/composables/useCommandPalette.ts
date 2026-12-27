@@ -20,10 +20,11 @@ const RECENT_MAX = 5
 
 /** Simple subsequence fuzzy match, scores tighter matches higher */
 export function fuzzyScore(query: string, target: string): number {
-  const q = query.toLowerCase()
+  const q = query.trim().toLowerCase()
   const t = target.toLowerCase()
   if (!q) return 1
-  if (t.includes(q)) return 100 - t.indexOf(q)
+  // a match far into a long description is still a match
+  if (t.includes(q)) return Math.max(1, 100 - t.indexOf(q))
 
   let qi = 0
   let score = 0

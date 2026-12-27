@@ -13,6 +13,15 @@ describe('fuzzyScore', () => {
     expect(fuzzyScore('xyz', 'resume')).toBe(0)
   })
 
+  it('still counts a match far into a long description', () => {
+    expect(fuzzyScore('needle', `${'hay '.repeat(60)}needle`)).toBeGreaterThan(0)
+  })
+
+  it('ignores spaces around the query', () => {
+    expect(fuzzyScore(' resume ', 'resume')).toBe(fuzzyScore('resume', 'resume'))
+    expect(fuzzyScore('  ', 'anything')).toBe(1)
+  })
+
   it('treats an empty query as a neutral match', () => {
     expect(fuzzyScore('', 'anything')).toBe(1)
   })

@@ -50,7 +50,7 @@
           <div class="palette-footer is-family-code">
             <span><kbd>↑↓</kbd> navigate</span>
             <span><kbd>↵</kbd> select</span>
-            <span><kbd>ctrl</kbd>+<kbd>k</kbd> toggle</span>
+            <span><kbd>esc</kbd> close</span>
           </div>
         </div>
       </div>
@@ -81,7 +81,7 @@ const results = computed(() => {
     }))
     .filter((entry) => entry.score > 0)
   // rank by fuzzy score, breaking ties toward more frequently-used actions
-  if (query.value) {
+  if (query.value.trim()) {
     scored.sort((a, b) =>
       b.score - a.score
       || (counts.value[b.action.id] ?? 0) - (counts.value[a.action.id] ?? 0))
@@ -96,7 +96,7 @@ const groups = computed<{ section: string, items: PaletteAction[] }[]>(() => {
   const out: { section: string, items: PaletteAction[] }[] = []
 
   const recentSet = new Set<string>()
-  if (!query.value && recent.value.length) {
+  if (!query.value.trim() && recent.value.length) {
     const recentItems = recent.value
       .map((id) => list.find((a) => a.id === id))
       .filter((a): a is PaletteAction => Boolean(a))
@@ -170,6 +170,13 @@ onMounted(() => {
     else if (attempts < 30) requestAnimationFrame(() => focusInput(attempts + 1))
   }
   void nextTick(() => focusInput())
+})
+
+// Enter takes the best match for what was typed, not whatever was selected
+// before and still happens to be somewhere in the list
+watch(query, () => {
+  activeId.value = flat.value[0]?.id ?? ''
+  listRef.value?.scrollTo({ top: 0 })
 })
 
 watch(flat, (list) => {
