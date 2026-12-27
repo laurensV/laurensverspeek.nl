@@ -7,6 +7,7 @@
     aria-label="Asteroids"
     @keydown="onKeydown"
     @keyup="onKeyup"
+    @focusout="releaseKeys"
   >
     <div class="dast-hud">
       <span>score {{ score }}</span>
@@ -256,8 +257,11 @@ const fire = () => {
 }
 
 const onKeydown = (event: KeyboardEvent) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   const key = event.key.toLowerCase()
   if (key === ' ' || key === 'spacebar') {
+    // the space bar on 'play again' presses it
+    if (event.target instanceof HTMLButtonElement) return
     fire()
     event.preventDefault()
     return
@@ -271,6 +275,11 @@ const onKeydown = (event: KeyboardEvent) => {
 const onKeyup = (event: KeyboardEvent) => {
   const action = KEYMAP[event.key.toLowerCase()]
   if (action) held[action] = false
+}
+
+// a key that goes up while another window has the focus is never heard here
+const releaseKeys = () => {
+  held.left = held.right = held.thrust = false
 }
 
 // touch pad: press-and-hold rotate/thrust, tap to fire

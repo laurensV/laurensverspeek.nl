@@ -6,7 +6,7 @@
         <div class="pet-meta">
           <p class="pet-name">{{ view.name }}</p>
           <p class="pet-sub">{{ view.stage }} · {{ view.moodLine }}</p>
-          <p class="pet-sub">{{ view.age }} old · <strong>{{ coins }}</strong> coins</p>
+          <p class="pet-sub">{{ view.age }} · <strong>{{ coins }}</strong> coins</p>
         </div>
       </div>
 

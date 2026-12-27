@@ -25,6 +25,18 @@ export function hexToRgb(hex: string): Rgb | null {
   return { r: (int >> 16) & 255, g: (int >> 8) & 255, b: int & 255 }
 }
 
+/** Near-black or white, whichever reads best on this colour. Lightness alone
+ * can't tell: yellow and blue at 50% are far apart to the eye. */
+export function readableOn(h: number, s: number, l: number): 'black' | 'white' {
+  const { r, g, b } = hslToRgb(h, s, l)
+  const linear = (channel: number) => {
+    const c = channel / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.053 ? 'white' : 'black'
+}
+
 export function rgbToHsl(r: number, g: number, b: number): Hsl {
   const rn = r / 255
   const gn = g / 255

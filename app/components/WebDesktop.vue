@@ -108,7 +108,7 @@
           @post="openBlogPost"
           @edit="openVim"
         />
-        <LazyDesktopBlog v-else-if="win.id === 'blog'" :open-path="blogOpenPath" />
+        <LazyDesktopBlog v-else-if="win.id === 'blog'" v-model:open-path="blogOpenPath" />
         <LazyDesktopVim v-else-if="win.id === 'vim'" :open-path="vimOpenPath" @close="closeWindow('vim')" />
         <LazyDesktopTaskManager v-else-if="win.id === 'taskmgr'" />
         <LazyDesktopRss v-else-if="win.id === 'rss'" @post="openBlogPost" />

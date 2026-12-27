@@ -34,8 +34,9 @@
 <script setup lang="ts">
 import { useNow, useIntervalFn } from '@vueuse/core'
 
-// Analog + digital clock, plus a countdown timer. The timer counts in real time
-// via a per-second interval, so it stays accurate even off-thread.
+// Analog + digital clock, plus a countdown timer. The timer knows when it ends
+// and works out what is left, so it stays right when the browser slows the
+// interval of a hidden tab down.
 
 const now = useNow({ interval: 1000 })
 
@@ -55,27 +56,31 @@ const timerDisplay = computed(() => {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 })
 
+let endsAt = 0
 const { pause, resume } = useIntervalFn(() => {
-  if (timerLeft.value <= 0) {
-    timerRunning.value = false
-    timerDone.value = true
-    pause()
-    return
-  }
-  timerLeft.value--
-}, 1000, { immediate: false })
+  timerLeft.value = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+  if (timerLeft.value) return
+  timerRunning.value = false
+  timerDone.value = true
+  pause()
+}, 250, { immediate: false })
 
 const addTime = (seconds: number) => {
   timerDone.value = false
   timerLeft.value += seconds
+  endsAt += seconds * 1000
 }
 
 const toggleTimer = () => {
   if (!timerLeft.value) return
   timerRunning.value = !timerRunning.value
   timerDone.value = false
-  if (timerRunning.value) resume()
-  else pause()
+  if (timerRunning.value) {
+    endsAt = Date.now() + timerLeft.value * 1000
+    resume()
+  } else {
+    pause()
+  }
 }
 
 const resetTimer = () => {

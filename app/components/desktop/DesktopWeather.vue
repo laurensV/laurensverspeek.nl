@@ -52,7 +52,7 @@ const now = ref<{ temp: number, code: number, wind: number, humidity: number } |
 const days = ref<{ date: string, name: string, code: number, hi: number, lo: number }[]>([])
 
 const dayName = (iso: string, i: number) =>
-  i === 0 ? 'today' : new Date(iso).toLocaleDateString('en-GB', { weekday: 'short' }).toLowerCase()
+  i === 0 ? 'today' : new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }).toLowerCase()
 
 const load = async () => {
   pending.value = true

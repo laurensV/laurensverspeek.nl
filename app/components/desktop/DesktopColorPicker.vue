@@ -49,8 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { hslToRgb, rgbToHex, rgbToHsl, hexToRgb } from '~/utils/color'
-import { writeClipboard } from '~/utils/clipboard'
+import { hslToRgb, rgbToHex, rgbToHsl, hexToRgb, type Rgb } from '~/utils/color'
 import type { Accent } from '~/composables/useAccent'
 
 // An eyedropper + HSL colour tool. Copies hex/rgb/hsl, samples screen colours
@@ -63,22 +62,18 @@ const h = ref(44)
 const s = ref(100)
 const l = ref(50)
 
-const rgb = computed(() => hslToRgb(h.value, s.value, l.value))
+// the sliders move in whole steps, which most sampled colours fall between:
+// keep the sample itself until a slider is touched
+const sampled = ref<Rgb | null>(null)
+watch([h, s, l], () => (sampled.value = null), { flush: 'sync' })
+const rgb = computed(() => sampled.value ?? hslToRgb(h.value, s.value, l.value))
 const hex = computed(() => rgbToHex(rgb.value.r, rgb.value.g, rgb.value.b))
 const hslCss = computed(() => `hsl(${h.value}, ${s.value}%, ${l.value}%)`)
 const rgbCss = computed(() => `rgb(${rgb.value.r}, ${rgb.value.g}, ${rgb.value.b})`)
 
 const hasEyeDropper = import.meta.client && 'EyeDropper' in window
 
-const copied = ref(false)
-let copyTimer: ReturnType<typeof setTimeout> | undefined
-const copyValue = (value: string) => {
-  void writeClipboard(value)
-  copied.value = true
-  clearTimeout(copyTimer)
-  copyTimer = setTimeout(() => (copied.value = false), 1200)
-}
-onUnmounted(() => clearTimeout(copyTimer))
+const { copied, copy: copyValue } = useCopyFlag(1200)
 
 const setFromHex = (hexValue: string) => {
   const parsed = hexToRgb(hexValue)
@@ -87,6 +82,7 @@ const setFromHex = (hexValue: string) => {
   h.value = hsl.h
   s.value = hsl.s
   l.value = hsl.l
+  sampled.value = parsed
 }
 
 const applyPreset = (a: Accent) => {

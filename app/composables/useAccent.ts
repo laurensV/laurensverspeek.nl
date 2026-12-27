@@ -4,6 +4,7 @@
 // recolors the whole site (and both themes) live.
 
 import { storageGet, storageSet } from '~/utils/safeStorage'
+import { readableOn } from '~/utils/color'
 
 export interface Accent {
   name: string
@@ -55,8 +56,7 @@ export function useAccent() {
   /** Apply an arbitrary HSL colour as the accent (from the colour-picker app).
    * Persisted as `custom:h,s,l` so it survives a reload like a named accent. */
   const applyCustom = (h: number, s: number, l: number) => {
-    // white text on dark fills, near-black on light ones
-    const custom: Accent = { name: 'custom', h, s, l, invert: l < 55 ? 'hsl(0, 0%, 100%)' : 'hsl(0, 0%, 4%)' }
+    const custom: Accent = { name: 'custom', h, s, l, invert: readableOn(h, s, l) === 'white' ? 'hsl(0, 0%, 100%)' : 'hsl(0, 0%, 4%)' }
     accent.value = 'custom'
     applyVars(custom)
     if (import.meta.client) storageSet(STORAGE_KEY, `custom:${h},${s},${l}`)

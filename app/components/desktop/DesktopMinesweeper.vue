@@ -58,7 +58,8 @@ const LEVELS = {
 } as const
 type Level = keyof typeof LEVELS
 
-const level = ref<Level>((storageGet('lvos-mines-level') as Level | null) ?? 'beginner')
+const savedLevel = storageGet('lvos-mines-level') ?? ''
+const level = ref<Level>(Object.hasOwn(LEVELS, savedLevel) ? savedLevel as Level : 'beginner')
 const W = computed(() => LEVELS[level.value].w)
 const H = computed(() => LEVELS[level.value].h)
 const MINES = computed(() => LEVELS[level.value].mines)

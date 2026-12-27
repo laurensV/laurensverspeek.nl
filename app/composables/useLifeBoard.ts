@@ -45,11 +45,12 @@ export function useLifeBoard(
   let hsl = { h: 45, s: 100, l: 50 }
   const readColor = () => {
     const style = getComputedStyle(document.documentElement)
-    hsl = {
-      h: parseFloat(style.getPropertyValue('--bulma-primary-h')) || 45,
-      s: parseFloat(style.getPropertyValue('--bulma-primary-s')) || 100,
-      l: parseFloat(style.getPropertyValue('--bulma-primary-l')) || 50
+    // 0 is a real value here: hue 0 is red, saturation 0 is grey
+    const read = (part: string, fallback: number) => {
+      const value = parseFloat(style.getPropertyValue(`--bulma-primary-${part}`))
+      return Number.isNaN(value) ? fallback : value
     }
+    hsl = { h: read('h', 45), s: read('s', 100), l: read('l', 50) }
   }
 
   const draw = () => {

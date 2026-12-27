@@ -136,11 +136,13 @@ const play = (move: ChessMove) => {
   save()
 }
 
+let replyTimer: ReturnType<typeof setTimeout> | undefined
 const houseReply = () => {
   if (game.value.turn !== 'b' || over.value) return
   thinking.value = true
   // let the "thinking…" status paint before the search blocks the thread
-  setTimeout(() => {
+  clearTimeout(replyTimer)
+  replyTimer = setTimeout(() => {
     const reply = bestMove(game.value, 2)
     if (reply) play(reply)
     thinking.value = false
@@ -172,6 +174,9 @@ const tap = (i: number) => {
 }
 
 const reset = () => {
+  // a reply still being thought up belongs to the board that just went away
+  clearTimeout(replyTimer)
+  thinking.value = false
   game.value = initialState()
   selected.value = null
   lastMove.value = []
@@ -197,6 +202,7 @@ watch(over, (result) => {
 
 // restored mid-house-turn (closed the window while it thought): finish the move
 onMounted(houseReply)
+onUnmounted(() => clearTimeout(replyTimer))
 </script>
 
 <style scoped lang="scss">

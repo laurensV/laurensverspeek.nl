@@ -41,7 +41,11 @@ export function usePet() {
   // restore once per visit (client-only; storage no-ops on the server)
   if (import.meta.client && !pet.value) {
     const saved = storageGetJson(PET_KEY, isPetState)
-    if (saved) pet.value = saved
+    if (saved) {
+      pet.value = saved
+      // the prerendered page carries the clock of the build, days ago
+      now.value = Date.now()
+    }
     const savedWallet = storageGetJson(WALLET_KEY, isPetWallet)
     if (savedWallet) wallet.value = savedWallet
   }

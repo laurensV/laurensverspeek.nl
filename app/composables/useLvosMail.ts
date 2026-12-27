@@ -121,7 +121,7 @@ export function useLvosMail() {
           address: 'blog@lvos.local',
           subject: `new post: ${post.title}`,
           date: post.date
-            ? new Date(post.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toLowerCase()
+            ? new Date(post.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).toLowerCase()
             : '',
           body: [
             post.description,

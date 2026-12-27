@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { formatWeather } from '../app/utils/terminal/weather'
-import { weatherCategory, weatherLabel } from '../app/utils/weather'
+import { weatherCategory, weatherGlyph, weatherLabel } from '../app/utils/weather'
 
 describe('weatherCategory', () => {
   it('buckets the WMO code families into art categories', () => {
@@ -35,6 +35,14 @@ describe('formatWeather', () => {
       const lines = formatWeather('X', { temperature: 5, wind: 3, humidity: 90, code })
       expect(lines.join('\n')).toContain(weatherLabel(code))
     }
+  })
+
+  it('knows every code open-meteo sends, and draws snow for snow', () => {
+    for (const code of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]) {
+      expect(weatherLabel(code), String(code)).not.toBe('unknown')
+    }
+    expect(weatherGlyph(85)).toBe('❄')
+    expect(weatherGlyph(95)).toBe('⛈')
   })
 
   it('keeps the info column aligned to the art rows', () => {

@@ -45,14 +45,9 @@
 <script setup lang="ts">
 // lvOS blog reader: renders the actual markdown posts inside a desktop window.
 
-const props = defineProps<{ openPath?: string | null }>()
-
-const selectedPath = ref<string | null>(props.openPath ?? null)
-
-watch(
-  () => props.openPath,
-  (path) => (selectedPath.value = path ?? null)
-)
+// shared with the desktop, so going back to the list and then opening the same
+// post again from RSS, Mail or Files is a change like any other
+const selectedPath = defineModel<string | null>('openPath', { default: null })
 
 const { data: posts, pending } = useLazyAsyncData('desktop-blog-posts', () =>
   queryCollection('blog').order('date', 'DESC').all()
