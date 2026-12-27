@@ -1,5 +1,5 @@
 <template>
-  <div class="run is-family-code" role="dialog" aria-label="Run an application">
+  <div ref="rootRef" class="run is-family-code" role="dialog" aria-label="Run an application">
     <p class="run-title">run</p>
     <div class="run-row" :class="{ 'is-error': errorFlash }">
       <span class="run-prompt" aria-hidden="true">▷</span>
@@ -14,7 +14,7 @@
         @keydown.enter.prevent="launch"
         @keydown.tab.prevent="complete"
         @keydown.esc.prevent="emit('close')"
-        @input="errorFlash = false"
+        @input="errorFlash = false; cycling = []"
       >
     </div>
     <p class="run-hint">
@@ -26,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import { onClickOutside } from '@vueuse/core'
 import { DESKTOP_APPS, matchApp, appCandidates } from '~/utils/desktopApps'
 
 // The Win+R of lvOS: a tiny launcher (Alt+R or the start menu) that opens any
@@ -40,14 +41,17 @@ onMounted(() => inputRef.value?.focus())
 
 const candidates = computed(() => appCandidates(query.value))
 
-let cycle = 0
+// a tap next to it closes it: a phone has no Escape
+const rootRef = ref<HTMLElement>()
+onClickOutside(rootRef, () => emit('close'))
+
+// repeated Tab walks through what matched the typed text, not through what
+// matches the app that the previous Tab filled in
+let cycling: string[] = []
 const complete = () => {
-  const list = appCandidates(query.value)
-  if (!list.length) return
-  // repeated Tab cycles when the field already holds a candidate
-  if (list.includes(query.value)) cycle = (cycle + 1) % list.length
-  else cycle = 0
-  query.value = list[cycle]!
+  const next = cycling.indexOf(query.value) + 1
+  if (!cycling.length) cycling = appCandidates(query.value)
+  if (cycling.length) query.value = cycling[next % cycling.length]!
 }
 
 const launch = () => {

@@ -53,15 +53,20 @@ import { readGallery } from '~/utils/gallery'
 // covers) plus lvOS screenshots — with zoom (buttons or ctrl+wheel, drag to
 // pan via the scroll container) and a download button.
 
-const shots = readGallery()
+const shots = computed(readGallery)
 
-const images = [
-  ...shots.map((src, i) => ({ src, label: `screenshot ${shots.length - i}` })),
+const images = computed(() => [
+  ...shots.value.map((src, i) => ({ src, label: `screenshot ${shots.value.length - i}` })),
   { src: '/og/default.svg', label: 'laurensverspeek.nl' },
   { src: '/og/life.svg', label: 'game of life' },
   { src: '/og/desktop.svg', label: 'lvOS' },
   ...projects.map((p) => ({ src: `/og/project-${p.slug}.svg`, label: p.title }))
-]
+])
+// a new shot goes in front: keep looking at the same picture
+watch(images, (list, before) => {
+  const at = list.findIndex((image) => image.src === before[index.value]?.src)
+  index.value = Math.max(0, at)
+})
 
 const { setCustomWallpaper } = useWallpaper()
 const wallpaperSet = ref(false)
@@ -70,13 +75,13 @@ const setAsWallpaper = () => {
 }
 
 const index = ref(0)
-const current = computed(() => images[index.value]!)
+const current = computed(() => images.value[index.value] ?? images.value[0]!)
 watch(index, () => {
   wallpaperSet.value = false
   zoom.value = 1
 })
 const step = (delta: number) => {
-  index.value = (index.value + delta + images.length) % images.length
+  index.value = (index.value + delta + images.value.length) % images.value.length
 }
 
 // ---- zoom ----

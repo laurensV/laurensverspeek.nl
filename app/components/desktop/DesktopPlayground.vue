@@ -18,7 +18,7 @@
         autocapitalize="off"
         autocomplete="off"
         :aria-label="`${active} source`"
-        @keydown.tab.prevent="insertTab"
+        @keydown.tab.exact.prevent="insertTab"
         @input="keyClick.click()"
       />
     </div>
@@ -27,7 +27,10 @@
         <span>preview</span>
         <span class="play-preview-note">sandboxed · runs as you type</span>
       </div>
+      <!-- keyed: a new srcdoc in the same frame is a page in the browser's
+           history, and Back would walk through every edit -->
       <iframe
+        :key="srcdoc"
         ref="frameRef"
         class="play-frame"
         title="Playground preview"

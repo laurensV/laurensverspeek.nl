@@ -1,7 +1,7 @@
 // A short startup arpeggio, played when the boot splash runs. It's a one-shot
 // (the chiptune engine is a looping jukebox), so it owns a tiny throwaway
 // AudioContext. Autoplay policy will reject it on a gesture-less first visit —
-// that's fine, it's caught; it sounds on user-triggered boots (`reboot`, entering
+// that's fine, it isn't even tried then; it sounds on user-triggered boots (`reboot`, entering
 // lvOS) and once the page has any interaction.
 
 // C major-ish rising arpeggio, then an octave landing — friendly, not a fanfare
@@ -12,6 +12,8 @@ const DURATION = 0.16 // per-note length
 /** Play the boot chime at `level` (0–1, usually the lvOS volume / 100). */
 export function playBootChime(level: number): void {
   if (!import.meta.client || level <= 0) return
+  // no click or key yet: the browser would refuse, with a warning on the console
+  if ('userActivation' in navigator && !navigator.userActivation.hasBeenActive) return
   try {
     const ctx = new AudioContext()
     const master = ctx.createGain()

@@ -32,8 +32,8 @@ const { items, remove, clear } = useClipboardHistory()
 
 const justCopied = ref('')
 let flashTimer: ReturnType<typeof setTimeout> | undefined
-const recopy = (text: string) => {
-  void writeClipboard(text)
+const recopy = async (text: string) => {
+  if (!await writeClipboard(text)) return
   justCopied.value = text
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => (justCopied.value = ''), 1200)

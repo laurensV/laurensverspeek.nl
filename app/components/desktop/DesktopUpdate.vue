@@ -17,7 +17,7 @@
       <p v-if="working" class="update-pct">{{ Math.floor(pct) }}%</p>
       <p class="update-warn">{{ working ? 'do not turn off your computer' : ' ' }}</p>
       <button v-if="working && !checking" class="update-btn" @click="finish">[skip the theatrics]</button>
-      <button v-else-if="!working" class="update-btn" @click="emit('done')">[back to desktop]</button>
+      <button v-else class="update-btn" @click="emit('done')">[back to desktop]</button>
     </div>
   </div>
 </template>
@@ -60,16 +60,18 @@ const finish = () => {
   working.value = false
 }
 
+let closed = false
 onMounted(async () => {
   let commits: GitCommit[] = []
   try {
-    commits = await $fetch<GitCommit[]>('/git-log.json')
+    commits = await $fetch<GitCommit[]>('/git-log.json', { timeout: 10_000 })
   } catch {
     // offline: nothing to install, curtain call
     checking.value = false
     working.value = false
     return
   }
+  if (closed) return
   checking.value = false
   newestHash = commits[0]?.hash ?? ''
   const seen = storageGet(INSTALLED_KEY)
@@ -102,7 +104,10 @@ onMounted(async () => {
   }, 120)
 })
 
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  closed = true
+  clearInterval(timer)
+})
 </script>
 
 <style scoped lang="scss">

@@ -3,6 +3,7 @@ import type { DesktopWindow } from '~/composables/useWindowManager'
 import type { Wallpaper } from '~/composables/useWallpaper'
 import { renderDesktopShot } from '~/utils/desktopShot'
 import { addToGallery } from '~/utils/gallery'
+import { lineText } from '~/utils/terminal/pipeline'
 
 // The two "IO" actions the lvOS taskbar offers — the lvos.iso joke download and
 // the desktop screenshot → Gallery — pulled out of WebDesktop so the shell
@@ -81,10 +82,10 @@ export function useDesktopIo(deps: DesktopIoDeps) {
         ? `${battery.charging.value ? '⚡' : '▮'}${battery.percent.value}%`
         : '',
       terminalLines: terminal.lines.value.slice(-40).map((line) =>
-        line.type === 'input' ? `$ ${line.text}` : line.text.replace(/<[^>]+>/g, ''))
+        line.type === 'input' ? `$ ${line.text}` : lineText(line))
     })
     if (!addToGallery(shot)) {
-      notify('⌜⌟', 'Screenshot failed', 'localStorage is full — empty the gallery a little')
+      notify('⌜⌟', 'Screenshot failed', 'localStorage is full — make some room first')
       return
     }
     notify('⌜⌟', 'Screenshot saved', 'open the gallery to admire your desktop')

@@ -55,11 +55,34 @@ const measure = () => {
   colorDepth.value = window.screen.colorDepth
 }
 
+// browsers don't tell the refresh rate, but they draw at it: count some frames
+let raf = 0
+const countFrames = () => {
+  const SAMPLE = 40
+  let first = 0
+  let frames = 0
+  const tick = (at: number) => {
+    if (!frames++) first = at
+    if (frames <= SAMPLE) {
+      raf = requestAnimationFrame(tick)
+      return
+    }
+    const hz = (SAMPLE * 1000) / (at - first)
+    const usual = [60, 72, 75, 90, 100, 120, 144, 165, 240].find((rate) => Math.abs(rate - hz) < rate * 0.04)
+    refresh.value = usual ?? Math.round(hz)
+  }
+  raf = requestAnimationFrame(tick)
+}
+
 onMounted(() => {
   measure()
+  countFrames()
   window.addEventListener('resize', measure)
 })
-onUnmounted(() => window.removeEventListener('resize', measure))
+onUnmounted(() => {
+  cancelAnimationFrame(raf)
+  window.removeEventListener('resize', measure)
+})
 </script>
 
 <style scoped lang="scss">

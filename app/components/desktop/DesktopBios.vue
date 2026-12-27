@@ -81,7 +81,7 @@ const HELP = [
   'Skips the site boot splash for the rest of this browser session.'
 ]
 
-const today = new Date().toISOString().slice(0, 10)
+const today = new Date().toLocaleDateString('sv-SE') // the visitor's own date, as YYYY-MM-DD
 
 const quietBoot = ref(false)
 onMounted(() => {

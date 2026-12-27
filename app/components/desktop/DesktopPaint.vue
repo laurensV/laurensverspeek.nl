@@ -82,6 +82,7 @@ const canvasPoint = (event: PointerEvent) => {
 }
 
 const startStroke = (event: PointerEvent) => {
+  if (event.button !== 0 || !event.isPrimary) return
   drawing = true
   const ctx = canvasRef.value?.getContext('2d')
   if (!ctx) return
@@ -89,10 +90,11 @@ const startStroke = (event: PointerEvent) => {
   const { x, y } = canvasPoint(event)
   ctx.beginPath()
   ctx.moveTo(x, y)
+  stroke(event) // a click without a drag leaves a dot
 }
 
 const stroke = (event: PointerEvent) => {
-  if (!drawing) return
+  if (!drawing || !event.isPrimary) return
   const ctx = canvasRef.value?.getContext('2d')
   if (!ctx) return
   const { x, y } = canvasPoint(event)
