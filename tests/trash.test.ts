@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { removeToTrash, restoreEntry, entrySize, isTrashEntries } from '../app/utils/trash'
+import { applySeeds } from '../app/utils/terminal/siteFs'
+import { removeToTrash, restoreEntry, restoreConflict, entrySize, isTrashEntries } from '../app/utils/trash'
 import type { Filesystem } from '../app/utils/terminal/filesystem'
 
 const T0 = 1_750_000_000_000
@@ -49,6 +50,29 @@ describe('trash', () => {
     const withNew: Filesystem = { ...removed.files, 'notes.txt': { dir: false, content: 'brand new' } }
     const restored = restoreEntry(withNew, removed.entry)
     expect(restored['notes.txt']?.content).toBe('brand new')
+  })
+
+  it('names the newer file that is in the way of a restore', () => {
+    const removed = removeToTrash(fs(), 'notes.txt', 7, T0)!
+    expect(restoreConflict(removed.files, removed.entry)).toBeNull()
+    const newer: Filesystem = { ...removed.files, 'notes.txt': { dir: false, content: 'brand new' } }
+    expect(restoreConflict(newer, removed.entry)).toBe('notes.txt')
+    // the very same content again loses nothing
+    expect(restoreConflict(fs(), removed.entry)).toBeNull()
+  })
+
+  it('does not restore below something that became a file', () => {
+    const removed = removeToTrash(fs(), 'work/todo.txt', 8, T0)!
+    const files: Filesystem = { work: { dir: false, content: 'a file now' } }
+    expect(restoreConflict(files, removed.entry)).toBe('work')
+  })
+
+  it('brings untouched site content back as site content, and an edit as an edit', () => {
+    const seeded = applySeeds({}, { 'trash-page.md': 'original' })
+    const untouched = removeToTrash(seeded, 'trash-page.md', 9, T0)!
+    expect(restoreEntry(untouched.files, untouched.entry)['trash-page.md']?.sys).toBe(true)
+    const edited = removeToTrash({ 'trash-page.md': { dir: false, content: 'mine' } }, 'trash-page.md', 10, T0)!
+    expect(restoreEntry(edited.files, edited.entry)['trash-page.md']?.sys).toBeUndefined()
   })
 
   it('sizes entries readably and validates persisted lists', () => {

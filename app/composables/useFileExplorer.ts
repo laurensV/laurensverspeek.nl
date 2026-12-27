@@ -61,8 +61,8 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     const host = (event.currentTarget as HTMLElement).closest('.files')?.getBoundingClientRect()
     fileMenu.value = {
       entry,
-      x: event.clientX - (host?.left ?? 0),
-      y: event.clientY - (host?.top ?? 0)
+      x: Math.max(0, Math.min(event.clientX, window.innerWidth - 150, host?.right ?? Infinity) - (host?.left ?? 0)),
+      y: Math.max(0, Math.min(event.clientY, window.innerHeight - 200) - (host?.top ?? 0))
     }
   }
   useEventListener('click', () => (fileMenu.value = null))
@@ -93,7 +93,7 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     const bytes = content.length
     properties.value = {
       name: entry.name,
-      kind: entry.dir ? 'directory' : (entry.name.match(/\.(\w+)$/)?.[1] ?? 'file') + ' file',
+      kind: entry.dir ? 'directory' : `${entry.name.match(/\.(\w+)$/)?.[1] ?? ''} file`.trim(),
       size: bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`,
       lines: entry.dir ? null : (content ? content.split('\n').length : 0),
       path,
@@ -128,6 +128,8 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     markSeedsDeleted(oldPaths)
     actionError.value = ''
     renaming.value = null
+    const renamed = vfsEntries.value.findIndex((candidate) => candidate.name === renameValue.value.trim())
+    if (renamed >= 0) selectSingle(renamed)
   }
 
   const switchDir = (dir: string) => {
@@ -176,23 +178,49 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
   const listRef = ref<HTMLElement>()
   // `selected` is the focused row; `selectedSet` holds every selected index,
   // and `anchor` is the row a shift-range grows from
-  const selected = ref(0)
-  const anchor = ref(0)
-  const selectedSet = ref<ReadonlySet<number>>(new Set([0]))
+  //
+  // What is kept are the names, not the row numbers: the terminal, a note or
+  // another tab can add and remove files at any moment, and Delete must never
+  // hit the file that moved into the row of the one that was picked.
+  const focusedName = ref('')
+  const anchorName = ref('')
+  const pickedNames = ref<ReadonlySet<string> | null>(null)
+  // where the focus was, for when its file is gone
+  const lastIndex = ref(0)
 
+  const indexOf = (name: string) => vfsEntries.value.findIndex((entry) => entry.name === name)
+  const nameAt = (index: number) => vfsEntries.value[index]?.name ?? ''
+  const selected = computed(() => {
+    const index = indexOf(focusedName.value)
+    return index >= 0 ? index : Math.max(0, Math.min(lastIndex.value, vfsEntries.value.length - 1))
+  })
+  const selectedSet = computed<ReadonlySet<number>>(() => {
+    if (pickedNames.value?.size === 0) return new Set() // ctrl-click took the last one out
+    const found = [...pickedNames.value ?? []].map(indexOf).filter((index) => index >= 0)
+    return new Set(found.length ? found : [selected.value])
+  })
+
+  const focusRow = (index: number) => {
+    lastIndex.value = index
+    focusedName.value = nameAt(index)
+  }
+  const pick = (indexes: Iterable<number>) => {
+    pickedNames.value = new Set([...indexes].map(nameAt).filter(Boolean))
+  }
   const selectSingle = (index: number) => {
-    selected.value = index
-    anchor.value = index
-    selectedSet.value = new Set([index])
+    focusRow(index)
+    anchorName.value = nameAt(index)
+    pick([index])
   }
   const toggleSelect = (index: number) => {
-    selectedSet.value = toggleIndex(selectedSet.value, index)
-    selected.value = index
-    anchor.value = index
+    pick(toggleIndex(selectedSet.value, index))
+    focusRow(index)
+    anchorName.value = nameAt(index)
   }
   const selectRange = (index: number) => {
-    selected.value = index
-    selectedSet.value = rangeSet(anchor.value, index)
+    const anchor = indexOf(anchorName.value)
+    pick(rangeSet(anchor >= 0 ? anchor : selected.value, index))
+    focusRow(index)
   }
 
   const selectedEntries = () => [...selectedSet.value]
@@ -213,13 +241,13 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     openVfsEntry(entry)
   }
 
-  // keep the selection in range as the directory's contents change
-  watch(vfsEntries, (entries) => {
-    if (selected.value >= entries.length) selected.value = Math.max(0, entries.length - 1)
-    // the listing shrank past a selected row — those indices no longer mean
-    // the same entries, so collapse back to the focused one
-    if ([...selectedSet.value].some((index) => index >= entries.length)) selectSingle(selected.value)
-  })
+  // Tab moves the focus from row to row without the arrows; the selection has to
+  // come along, or Enter would open another file than the one with the outline.
+  // (A mouse press focuses too, but its click still has to see the old selection.)
+  const onRowFocus = (index: number, event: FocusEvent) => {
+    if ((event.target as HTMLElement).matches(':focus-visible') && !selectedSet.value.has(index)) selectSingle(index)
+  }
+
   watch(vfsDir, () => selectSingle(0))
 
   const parentDir = () => vfsDir.value.split('/').slice(0, -1).join('/')
@@ -229,6 +257,9 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     // them, and by the time this bubbled handler runs `renaming` may already be
     // cleared (applyRename ran first), so guard on the event target, not state
     if (event.target instanceof HTMLElement && event.target.closest('.files-rename')) return
+    // Enter on a folder of the path, or on the × of a row, presses that button
+    const button = event.target instanceof HTMLElement ? event.target.closest('button') : null
+    if (event.key === 'Enter' && button && !button.classList.contains('files-file')) return
     const entries = vfsEntries.value
     switch (event.key) {
       // plain arrows collapse to a single selection; shift-arrows grow the
@@ -283,6 +314,13 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
   }
 
+  // a drop is only allowed where the dragover is cancelled
+  const onRowDragOver = (entry: VfsEntry, event: DragEvent) => {
+    if (!entry.dir) return
+    event.preventDefault()
+    dropTarget.value = entryPath(entry.name)
+  }
+
   const dropInto = (destDir: string) => {
     const sources = dragPaths.value
     dragPaths.value = []
@@ -315,7 +353,7 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
     fileMenu, renaming, renameValue, renameRef, openFileMenu,
     menuOpenEntry, menuEdit, menuDelete, menuCount, properties, menuProperties, menuRename, applyRename,
     switchDir, crumbs, vfsEntries, openVfsEntry,
-    listRef, selected, selectedSet, onRowClick, onListKeydown,
-    dragPaths, dropTarget, onDragStart, dropInto
+    listRef, selected, selectedSet, onRowClick, onRowFocus, onListKeydown,
+    dragPaths, dropTarget, onDragStart, onRowDragOver, dropInto
   }
 }

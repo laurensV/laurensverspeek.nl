@@ -1,4 +1,4 @@
-import { removeToTrash, restoreEntry, isTrashEntries } from '~/utils/trash'
+import { removeToTrash, restoreEntry, restoreConflict, isTrashEntries } from '~/utils/trash'
 import type { TrashEntry } from '~/utils/trash'
 import type { Filesystem } from '~/utils/terminal/filesystem'
 import { markSeedsDeleted, unmarkSeedsDeleted } from '~/utils/terminal/siteFs'
@@ -39,12 +39,20 @@ export function useTrash() {
     return result.entry
   }
 
-  const restore = (id: number) => {
+  /** Put an entry back. Returns the path that is in the way when it can't be
+   * done without losing a newer file — the entry then stays in the bin. */
+  const restore = (id: number): string | null => {
     const entry = entries.value.find((candidate) => candidate.id === id)
-    if (!entry) return
+    if (!entry) return null
+    const conflict = restoreConflict(files.value, entry)
+    if (conflict) return conflict
     files.value = restoreEntry(files.value, entry)
-    unmarkSeedsDeleted(Object.keys(entry.nodes))
+    // the folders above it come back too: one that stays marked as deleted
+    // would take the file along again on the next visit
+    unmarkSeedsDeleted(Object.keys(entry.nodes).flatMap((path) =>
+      path.split('/').map((_, i, segments) => segments.slice(0, i + 1).join('/'))))
     entries.value = entries.value.filter((candidate) => candidate.id !== id)
+    return null
   }
 
   const empty = () => {

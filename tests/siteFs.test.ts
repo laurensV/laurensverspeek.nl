@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applySeeds, siteSeeds, blogSeeds, restoreSeeds, hasSeedsUnder, isSysPath, markSeedsDeleted, minimarkToMarkdown } from '~/utils/terminal/siteFs'
+import { applySeeds, reapplySeeds, siteSeeds, blogSeeds, restoreSeeds, hasSeedsUnder, isSysPath, markSeedsDeleted, minimarkToMarkdown } from '~/utils/terminal/siteFs'
 import { pathCandidates, stripSysNodes } from '~/utils/terminal/filesystem'
 import type { Filesystem } from '~/utils/terminal/filesystem'
 
@@ -54,6 +54,14 @@ describe('applySeeds / restoreSeeds', () => {
     )
     expect(fs['blog']).toBeDefined()
     expect(fs['blog/post.md']).toBeUndefined()
+  })
+
+  it('reapplySeeds fills in what another tab let go of, and keeps edits', () => {
+    seeded() // populate the registry
+    const files = reapplySeeds({ blog: { dir: true, content: '' }, 'notes.txt': { dir: false, content: 'mine' } })
+    expect(files['blog/post.md']).toEqual({ dir: false, content: '# original', sys: true })
+    expect(files['notes.txt']!.content).toBe('mine')
+    expect(reapplySeeds({ 'blog/post.md': { dir: false, content: 'edit' } })['blog/post.md']!.content).toBe('edit')
   })
 
   it('restoreSeeds regrows edits and deletions, scoped by prefix', () => {

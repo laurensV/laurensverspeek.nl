@@ -1,6 +1,6 @@
 import type { Filesystem } from '~/utils/terminal/filesystem'
 import { FS_KEY, sanitizeFs } from '~/utils/terminal/filesystem'
-import { adoptTombstones } from '~/utils/terminal/siteFs'
+import { adoptTombstones, reapplySeeds } from '~/utils/terminal/siteFs'
 import { isTrashEntries } from '~/utils/trash'
 import type { TrashEntry } from '~/utils/trash'
 import { isStringArray } from '~/utils/safeStorage'
@@ -31,17 +31,18 @@ export default defineNuxtPlugin(() => {
       const seeds = Object.fromEntries(
         Object.entries(files.value).filter(([, node]) => node.sys)
       )
-      files.value = { ...seeds, ...theirs }
+      files.value = reapplySeeds({ ...seeds, ...theirs })
       return
     }
     if (event.key === 'lv-fs-deleted') {
       const parsed = parse(event.newValue)
       if (!isStringArray(parsed)) return
       const deleted = adoptTombstones(parsed)
-      // the other tab deleted seeded site files — drop our copies too
-      files.value = Object.fromEntries(
+      // the other tab deleted seeded site files — drop our copies too, and take
+      // back what it regrew with `reseed`
+      files.value = reapplySeeds(Object.fromEntries(
         Object.entries(files.value).filter(([path, node]) => !(node.sys && deleted.has(path)))
-      )
+      ))
       return
     }
     if (event.key === 'lv-trash') {

@@ -9,8 +9,11 @@
         <span class="trash-glyph" aria-hidden="true">{{ entry.dir ? '▸' : '·' }}</span>
         <span class="trash-name">{{ entry.name }}{{ entry.dir ? '/' : '' }}</span>
         <span class="trash-meta">{{ entrySize(entry) }} · {{ age(entry.deletedAt) }}</span>
-        <button class="trash-restore" @click="restore(entry.id)">restore</button>
+        <button class="trash-restore" @click="onRestore(entry.id)">restore</button>
       </div>
+      <p v-if="blockedBy" class="trash-blocked" role="alert">
+        ~/{{ blockedBy }} exists again, and is different. rename or move that one first.
+      </p>
       <div class="trash-foot">
         <span>{{ entries.length }} item{{ entries.length === 1 ? '' : 's' }}</span>
         <button class="trash-empty-btn" @click="empty">empty bin</button>
@@ -25,6 +28,9 @@ import { entrySize } from '~/utils/trash'
 // The lvOS recycle bin: everything rm'd from the virtual filesystem waits
 // here until it's restored or the bin is emptied.
 const { entries, restore, empty } = useTrash()
+
+const blockedBy = ref<string | null>(null)
+const onRestore = (id: number) => (blockedBy.value = restore(id))
 
 const age = (deletedAt: number) => {
   const minutes = Math.floor((Date.now() - deletedAt) / 60_000)
@@ -99,6 +105,12 @@ const age = (deletedAt: number) => {
   &:hover {
     background-color: hsla(var(--lv-primary-hsl), 0.15);
   }
+}
+
+.trash-blocked {
+  margin-top: auto;
+  color: var(--bulma-danger);
+  font-size: 0.7rem;
 }
 
 .trash-foot {

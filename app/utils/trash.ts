@@ -46,6 +46,23 @@ export function removeToTrash(
   }
 }
 
+/** What stands in the way of restoring: a file of the visitor's own, newer than
+ * the binned one and different from it. Null when the coast is clear. */
+export function restoreConflict(files: Filesystem, entry: TrashEntry): string | null {
+  for (const [path, node] of Object.entries(entry.nodes)) {
+    // a file where one of its folders should be is in the way as well
+    const segments = path.split('/')
+    for (let i = 1; i < segments.length; i++) {
+      const parent = segments.slice(0, i).join('/')
+      if (files[parent] && !files[parent].dir) return parent
+    }
+    const existing = files[path]
+    if (!existing || existing.sys) continue
+    if (existing.dir !== node.dir || existing.content !== node.content) return path
+  }
+  return null
+}
+
 /** Put an entry's nodes back, re-creating any parent directories that vanished. */
 export function restoreEntry(files: Filesystem, entry: TrashEntry): Filesystem {
   const restored: Filesystem = { ...files }
@@ -63,7 +80,12 @@ export function restoreEntry(files: Filesystem, entry: TrashEntry): Filesystem {
     }
     // never clobber a file the visitor made after the delete — but a seeded
     // site copy (sys) yields, so restoring a binned edit brings the edit back
-    if (!restored[path] || restored[path].sys) restored[path] = { ...node }
+    if (!restored[path] || restored[path].sys) {
+      // site content that comes back as it was is site content again, not an edit
+      const seed = seedFor(path)
+      const untouched = node.dir ? seed === null : seed === node.content
+      restored[path] = untouched ? { ...node, sys: true } : { ...node }
+    }
   }
   return restored
 }

@@ -5,7 +5,10 @@
       <span class="notes-meta">{{ notes.length }} note{{ notes.length === 1 ? '' : 's' }} · these are real files in ~/stickies</span>
     </div>
 
-    <p v-if="!notes.length" class="notes-empty">
+    <p v-if="blocked" class="notes-empty" role="alert">
+      ~/stickies is a file here, and notes need a folder by that name.<br>rename the file first (mv stickies old-stickies).
+    </p>
+    <p v-else-if="!notes.length" class="notes-empty">
       the corkboard is empty.<br>jot a thought — it lands in ~/stickies, the terminal sees it too.
     </p>
 
@@ -50,11 +53,14 @@ const isLegacyNotes = (value: unknown): value is LegacyNote[] =>
   Array.isArray(value) && value.every((n) =>
     !!n && typeof n === 'object' && typeof (n as LegacyNote).text === 'string')
 
-const ensureDir = () => {
-  if (!files.value[NOTES_DIR]?.dir) {
-    files.value = { ...files.value, [NOTES_DIR]: { dir: true, content: '' } }
-  }
+/** Returns false when a file by that name is in the way. */
+const ensureDir = (): boolean => {
+  const existing = files.value[NOTES_DIR]
+  if (existing) return existing.dir
+  files.value = { ...files.value, [NOTES_DIR]: { dir: true, content: '' } }
+  return true
 }
+const blocked = ref(false)
 
 const writeNote = (note: { path: string }, text: string) => {
   const written = writeFileAt(files.value, '', note.path, text)
@@ -64,8 +70,7 @@ const writeNote = (note: { path: string }, text: string) => {
 // migrate the pre-filesystem corkboard once: each old note becomes a file
 if (import.meta.client) {
   const legacy = storageGetJson(LEGACY_KEY, isLegacyNotes)
-  if (legacy?.length) {
-    ensureDir()
+  if (legacy?.length && ensureDir()) {
     legacy.forEach((note, i) => {
       const path = `${NOTES_DIR}/note-${legacy.length - i}.txt`
       if (!files.value[path]) {
@@ -89,7 +94,8 @@ const notes = computed(() =>
 )
 
 const addNote = () => {
-  ensureDir()
+  blocked.value = !ensureDir()
+  if (blocked.value) return
   // first free note-N name (numeric-aware, so note-10 comes after note-9)
   let n = 1
   while (files.value[`${NOTES_DIR}/note-${n}.txt`]) n++

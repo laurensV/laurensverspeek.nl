@@ -8,6 +8,7 @@
       :readonly="mode !== 'insert'"
       @keydown="onKey"
       @input="keyClick.click()"
+      @pointerup="onTap"
     />
     <div class="vim-statusline">
       <span class="vim-mode" :class="`is-${mode}`">
@@ -15,6 +16,11 @@
       </span>
       <span class="vim-file">~/{{ path }} {{ dirty ? '[+]' : '' }}</span>
       <span class="vim-hint">{{ hint }}</span>
+      <!-- a phone keyboard has no Escape, and types nothing into a read-only field -->
+      <span class="vim-touch">
+        <button @click="write(); mode = 'normal'">:w</button>
+        <button @click="command = 'q'; runCommand()">:q</button>
+      </span>
     </div>
   </div>
 </template>
@@ -59,18 +65,24 @@ const bufferRef = ref<HTMLTextAreaElement>()
 
 const dirty = computed(() => buffer.value !== savedBuffer.value)
 
+// what was typed and not written yet, per file: opening another one from the
+// Files app must not throw it away
+const unsaved = new Map<string, string>()
+
 const loadFile = () => {
   const fallback = path.value === 'notes.txt' ? DEFAULT_BUFFER : ''
   const saved = files.value[path.value]?.content
-  buffer.value = saved ?? fallback
-  savedBuffer.value = buffer.value
+  savedBuffer.value = saved ?? fallback
+  buffer.value = unsaved.get(path.value) ?? savedBuffer.value
+  unsaved.delete(path.value)
   mode.value = 'normal'
 }
 
 // switching files through the Files app reloads the buffer
-watch(path, () => {
+watch(path, (_, previous) => {
+  if (dirty.value) unsaved.set(previous, buffer.value)
   loadFile()
-  hint.value = `"~/${path.value}" opened`
+  hint.value = `"~/${path.value}" opened${dirty.value ? ', with your unsaved changes' : ''}`
 })
 
 onMounted(() => {
@@ -87,15 +99,17 @@ onMounted(() => {
   bufferRef.value?.focus()
 })
 
-const write = () => {
+/** Returns whether the file was written. */
+const write = (): boolean => {
   const written = writeFileAt(files.value, '', path.value, buffer.value)
   if ('error' in written) {
     hint.value = 'E212: cannot open file for writing'
-    return
+    return false
   }
   files.value = written.files
   savedBuffer.value = buffer.value
   hint.value = `"~/${path.value}" ${buffer.value.split('\n').length}L written`
+  return true
 }
 
 const runCommand = () => {
@@ -119,8 +133,7 @@ const runCommand = () => {
       return
     case 'wq':
     case 'x':
-      write()
-      emit('close')
+      if (write()) emit('close')
       return
     case 'help':
       hint.value = 'i insert · Esc normal · hjkl move · x delete · :w :q :wq'
@@ -128,6 +141,11 @@ const runCommand = () => {
     default:
       hint.value = cmd ? `E492: not an editor command: ${cmd}` : ''
   }
+}
+
+// touch: a tap in the text is what `i` is on a keyboard
+const onTap = (event: PointerEvent) => {
+  if (event.pointerType === 'touch' && mode.value === 'normal') mode.value = 'insert'
 }
 
 const moveCursor = (delta: number) => {
@@ -170,6 +188,9 @@ const onKey = (event: KeyboardEvent) => {
     return
   }
 
+  // vim wants single keys; ctrl+r, alt+tab, F5 and Tab are for the browser and
+  // the desktop around it
+  if (event.ctrlKey || event.metaKey || event.altKey || event.key === 'Tab' || /^F\d+$/.test(event.key)) return
   event.preventDefault()
   if (event.key !== 'Escape') event.stopPropagation()
 
@@ -287,6 +308,26 @@ const onKey = (event: KeyboardEvent) => {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .vim-touch {
+    display: none;
+    gap: 0.4rem;
+
+    @media (pointer: coarse) {
+      display: flex;
+    }
+
+    button {
+      min-width: 2.4rem;
+      min-height: 2rem;
+      border: 1px solid hsla(var(--lv-primary-hsl), 0.4);
+      border-radius: var(--bulma-radius-small);
+      background: none;
+      color: var(--bulma-primary);
+      font: inherit;
+      cursor: pointer;
+    }
   }
 }
 </style>

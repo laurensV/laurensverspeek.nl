@@ -99,6 +99,12 @@ export function applySeeds(
   return next
 }
 
+/** Fill in every seed of this session where the visitor has nothing (left):
+ * another tab may have dropped an edit or a tombstone by reseeding. */
+export function reapplySeeds(files: Filesystem): Filesystem {
+  return applySeeds(files, Object.fromEntries(SEED_REGISTRY))
+}
+
 /** Any site content seeded at or under `prefix` ('' = everything)? */
 export function hasSeedsUnder(prefix: string): boolean {
   if (prefix === '') return SEED_REGISTRY.size > 0

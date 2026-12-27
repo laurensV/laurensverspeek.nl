@@ -75,13 +75,14 @@
               :aria-selected="selectedSet.has(i)"
               draggable="true"
               @click="onRowClick(entry, i, $event)"
+              @focus="onRowFocus(i, $event)"
               @contextmenu.prevent.stop="openFileMenu(entry, $event)"
               @touchstart="filePress.start($event, entry)"
               @touchmove="filePress.move($event)"
               @touchend="filePress.end($event)"
               @dragstart="onDragStart(entry, $event)"
               @dragend="dragPaths = []; dropTarget = null"
-              @dragover="entry.dir ? (dropTarget = entryPath(entry.name)) : null"
+              @dragover="onRowDragOver(entry, $event)"
               @dragleave="entry.dir ? (dropTarget = null) : null"
               @drop.prevent="entry.dir ? dropInto(entryPath(entry.name)) : null"
             >
@@ -171,8 +172,8 @@ const {
   fileMenu, renaming, renameValue, renameRef, openFileMenu,
   menuOpenEntry, menuEdit, menuDelete, menuCount, properties, menuProperties, menuRename, applyRename,
   switchDir, crumbs, vfsEntries,
-  listRef, selectedSet, onRowClick, onListKeydown,
-  dragPaths, dropTarget, onDragStart, dropInto
+  listRef, selectedSet, onRowClick, onRowFocus, onListKeydown,
+  dragPaths, dropTarget, onDragStart, onRowDragOver, dropInto
 } = useFileExplorer({
   window: (id) => emit('window', id),
   post: (path) => emit('post', path),
