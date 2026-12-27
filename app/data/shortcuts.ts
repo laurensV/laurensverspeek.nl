@@ -50,7 +50,7 @@ export const siteShortcuts: ShortcutGroup[] = [
     title: 'secrets',
     rows: [
       { keys: ['↑', '↑', '↓', '↓', '←', '→', '←', '→', 'b', 'a'], label: 'you know what this does' },
-      { keys: ['/', '?desktop'], label: 'a URL that boots straight into lvOS' }
+      { keys: ['/desktop'], label: 'a URL that boots straight into lvOS' }
     ]
   }
 ]

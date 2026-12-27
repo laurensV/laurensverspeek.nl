@@ -348,7 +348,7 @@ onMounted(focusInput)
 }
 
 .prompt {
-  color: var(--bulma-primary);
+  color: var(--bulma-primary-on-scheme);
   font-weight: 600;
 }
 

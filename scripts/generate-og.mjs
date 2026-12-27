@@ -30,17 +30,19 @@ const wrap = (text, maxChars, maxLines) => {
   const lines = []
   let line = ''
   for (const word of words) {
-    if ((line + ' ' + word).trim().length > maxChars) {
-      lines.push(line.trim())
+    if (line && `${line} ${word}`.length > maxChars) {
+      lines.push(line)
       line = word
-      if (lines.length === maxLines - 1) break
     } else {
-      line = (line + ' ' + word).trim()
+      line = `${line} ${word}`.trim()
     }
   }
-  if (line && lines.length < maxLines) lines.push(line.trim())
-  if (lines.length === maxLines) lines[maxLines - 1] += '…'
-  return lines
+  if (line) lines.push(line)
+  if (lines.length <= maxLines) return lines
+  // only a text that really goes on gets the dots
+  const shown = lines.slice(0, maxLines)
+  shown[maxLines - 1] = `${shown[maxLines - 1]?.replace(/[\s,.;:—–-]+$/, '')}…`
+  return shown
 }
 
 /** @param {{ eyebrow: string, title: string, description: string }} data */

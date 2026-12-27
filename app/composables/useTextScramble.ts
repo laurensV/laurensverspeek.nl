@@ -19,6 +19,7 @@ export function scrambleFrame(text: string, frame: number, totalFrames: number, 
 /** Drives the decode animation on an element's textContent (used by nav links). */
 export function useTextScramble() {
   const timers = new Map<HTMLElement, ReturnType<typeof setInterval>>()
+  const unlocks = new Map<HTMLElement, () => void>()
   // combined OS + site "reduce motion" — reactive, so a mid-session toggle counts
   const reducedMotion = useReducedMotion()
 
@@ -31,6 +32,9 @@ export function useTextScramble() {
   const scramble = (el: HTMLElement, text: string) => {
     const existing = timers.get(el)
     if (existing) clearInterval(existing)
+    // undo the lock of an animation that is cut short, or the styles saved
+    // below would be the locked ones, and stay
+    unlocks.get(el)?.()
 
     // reduced motion (OS or the site switch): no animation, just the final text
     if (reducedMotion.value) {
@@ -49,13 +53,17 @@ export function useTextScramble() {
     // promote *inline* elements (nav links, which ignore width) to inline-block;
     // block headings already honour width. The real text lives in aria-label.
     const rect = el.getBoundingClientRect()
-        const wasInline = getComputedStyle(el).display === 'inline'
+    const wasInline = getComputedStyle(el).display === 'inline'
     const prev = { width: el.style.width, height: el.style.height, overflow: el.style.overflow, whiteSpace: el.style.whiteSpace, display: el.style.display }
     el.style.width = `${rect.width}px`
     el.style.height = `${rect.height}px`
     el.style.overflow = 'hidden'
     el.style.whiteSpace = 'nowrap'
     if (wasInline) el.style.display = 'inline-block'
+    unlocks.set(el, () => {
+      Object.assign(el.style, prev)
+      unlocks.delete(el)
+    })
 
     let frame = 0
     const totalFrames = text.length * 2 + 4
@@ -64,11 +72,7 @@ export function useTextScramble() {
       el.textContent = scrambleFrame(text, frame, totalFrames)
       if (frame >= totalFrames) {
         el.textContent = text
-        el.style.width = prev.width
-        el.style.height = prev.height
-        el.style.overflow = prev.overflow
-        el.style.whiteSpace = prev.whiteSpace
-        el.style.display = prev.display
+        unlocks.get(el)?.()
         clearInterval(timer)
         timers.delete(el)
       }

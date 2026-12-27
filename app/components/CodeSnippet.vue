@@ -62,13 +62,13 @@ defineProps<{ title: string, code: string }>()
   }
 
   :deep(.tok-kw) {
-    color: var(--bulma-danger);
+    color: var(--bulma-danger-on-scheme);
   }
   :deep(.tok-type) {
-    color: var(--bulma-info);
+    color: var(--bulma-info-on-scheme);
   }
   :deep(.tok-str) {
-    color: var(--bulma-success);
+    color: var(--bulma-success-on-scheme);
   }
   :deep(.tok-fn) {
     color: var(--bulma-primary-on-scheme);

@@ -9,7 +9,7 @@ export function useAnchorHighlight() {
   const retryTimers: ReturnType<typeof setTimeout>[] = []
 
   const flash = () => {
-    const id = decodeURIComponent(route.hash.slice(1))
+    const id = route.hash.slice(1) // the router has decoded it
     if (!id) return
     const el = document.getElementById(id)
     if (!el) return
