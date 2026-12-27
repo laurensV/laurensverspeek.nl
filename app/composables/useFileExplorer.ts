@@ -210,7 +210,8 @@ export function useFileExplorer(cb: ExplorerCallbacks) {
   const selectSingle = (index: number) => {
     focusRow(index)
     anchorName.value = nameAt(index)
-    pick([index])
+    // an empty folder has no row to pick; the first file that appears gets it
+    pickedNames.value = nameAt(index) ? new Set([nameAt(index)]) : null
   }
   const toggleSelect = (index: number) => {
     pick(toggleIndex(selectedSet.value, index))

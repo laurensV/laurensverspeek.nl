@@ -322,3 +322,38 @@ test('a stopped worker still answers offline, also for a filtered list', async (
     server.kill()
   }
 })
+
+test('closing a modal leaves the page where it was, with reduced motion too', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.locator('.nav-brand').focus()
+  await pressTerminalKey(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.terminal-window')).toHaveCount(0)
+  await page.locator('.hero-name').evaluate(() => window.scrollTo(0, 900))
+  const before = await page.evaluate(() => window.scrollY)
+  expect(before).toBeGreaterThan(500)
+  await pressTerminalKey(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.terminal-window')).toHaveCount(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(before)
+})
+
+test('a file that appears in an empty folder can be deleted right away', async ({ page }) => {
+  await bootWith(page, ['mkdir empty'])
+  await icon(page, 'files').click()
+  const files = page.locator('.files')
+  await files.locator('.files-file', { hasText: 'empty/' }).click()
+  await page.evaluate(() => {
+    const key = 'lv-terminal-fs'
+    const fs = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>
+    fs['empty/new.txt'] = { dir: false, content: '' }
+    const newValue = JSON.stringify(fs)
+    localStorage.setItem(key, newValue)
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+  })
+  const row = files.locator('.files-file', { hasText: 'new.txt' })
+  await row.focus()
+  await page.keyboard.press('Delete')
+  await expect(row).toHaveCount(0)
+})

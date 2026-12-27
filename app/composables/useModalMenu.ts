@@ -81,7 +81,7 @@ export function useModalMenu(
       }
     } else {
       unlockScroll()
-      lastFocused?.focus()
+      lastFocused?.focus({ preventScroll: true })
     }
   }, { immediate: true })
   // a lazily mounted modal is unmounted by the very flag that closes it, before
@@ -89,7 +89,7 @@ export function useModalMenu(
   onUnmounted(() => {
     if (!import.meta.client || !holding) return
     unlockScroll()
-    lastFocused?.focus()
+    lastFocused?.focus({ preventScroll: true })
   })
 
   const onKeydown = (e: KeyboardEvent) => {

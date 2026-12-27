@@ -11,10 +11,12 @@
 defineProps<{ active?: boolean }>()
 
 // greet on first open, mirroring the overlay (without opening the overlay)
-const { lines, greet } = useTerminal()
+const { lines, greet, close } = useTerminal()
 onMounted(() => {
   if (!lines.value.length) greet()
 })
+// as the overlay does: a game or the camera must not run on without a window
+onBeforeUnmount(close)
 </script>
 
 <style scoped lang="scss">

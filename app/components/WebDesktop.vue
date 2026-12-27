@@ -432,7 +432,7 @@ const openVim = (path: string) => {
 watch([vimOpenPath, () => windows.value.length], () => {
   const win = windows.value.find((w) => w.id === 'vim')
   if (win) win.title = `vim — ~/${vimOpenPath.value ?? 'notes.txt'}`
-})
+}, { immediate: true })
 
 const openBlogPost = (path: string) => {
   blogOpenPath.value = path

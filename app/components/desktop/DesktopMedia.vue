@@ -130,6 +130,8 @@ onBeforeUnmount(() => {
 
 .media-bar {
   display: flex;
+  // the modes go to a second row where the window is as narrow as a phone
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   font-size: 0.78rem;
