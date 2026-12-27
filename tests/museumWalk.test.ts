@@ -55,6 +55,16 @@ describe('the walkable museum', () => {
     expect(nearbyPlaque(map, map.spawn)).toBeNull()
   })
 
+  it('lets the visitor read every plaque from the floor in front of it', () => {
+    const map = buildMuseumMap(museum)
+    const read = new Set<string>()
+    map.grid.forEach((row, y) => row.forEach((cell, x) => {
+      const found = cell.walkable ? nearbyPlaque(map, { x, y }) : null
+      if (found) read.add(`${found.wing}:${found.exhibit}`)
+    }))
+    expect(read.size).toBe(museum.reduce((sum, wing) => sum + wing.exhibits.length, 0))
+  })
+
   it('renders a viewport with the visitor at @', () => {
     const map = buildMuseumMap(WINGS)
     const frame = renderMuseum(map, map.spawn, 11)

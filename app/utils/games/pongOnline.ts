@@ -93,6 +93,10 @@ export function createOnlinePong(
     }
   })
 
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
+  const sendMove = () => {
+    if (!done) duel.send({ type: 'pong-move', y: myY } satisfies PongMoveIn)
+  }
   const move = (delta: number) => {
     if (phase !== 'playing') return
     myY = clampPaddle(myY + delta)
@@ -100,7 +104,11 @@ export function createOnlinePong(
     if (side === 'l') state.ly = myY
     else state.ry = myY
     render()
-    duel.send({ type: 'pong-move', y: myY } satisfies PongMoveIn)
+    sendMove()
+    // the relay skips moves that follow each other too quickly; saying where the
+    // paddle ended up once more keeps it from staying behind after a fast tap
+    clearTimeout(settleTimer)
+    settleTimer = setTimeout(sendMove, 40)
   }
 
   return {
@@ -121,6 +129,9 @@ export function createOnlinePong(
       }
       return false
     },
-    stop: duel.teardown
+    stop: () => {
+      clearTimeout(settleTimer)
+      duel.teardown()
+    }
   }
 }

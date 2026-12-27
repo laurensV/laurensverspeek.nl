@@ -107,9 +107,11 @@ export function moveVisitor(
   return map.grid[y]![x]!.walkable ? { x, y } : pos
 }
 
-/** The plaque the visitor is standing next to (8 neighbours), if any. */
+/** The plaque the visitor is standing next to (8 neighbours), if any. Their own
+ * row comes first: in a full wall the plaques hang right above each other, and
+ * the one above would otherwise always hide the one they walked up to. */
 export function nearbyPlaque(map: MuseumMap, pos: { x: number, y: number }): PlaqueRef | null {
-  for (let dy = -1; dy <= 1; dy++) {
+  for (const dy of [0, -1, 1]) {
     for (let dx = -1; dx <= 1; dx++) {
       const cell = map.grid[pos.y + dy]?.[pos.x + dx]
       if (cell?.plaque) return cell.plaque

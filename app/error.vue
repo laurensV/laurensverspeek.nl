@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import type { NuxtError } from '#app'
 import type { TerminalCommand } from '~/utils/terminal/types'
 import { completeInput } from '~/utils/terminal/completion'
@@ -76,6 +77,7 @@ const inputRef = ref<HTMLInputElement>()
 const game = ref<GameHandle | null>(null)
 const gameFrame = ref('')
 const startGame = () => {
+  game.value?.stop()
   push('muted', 'starting snake — arrows/wasd move, q quits. (yes, on the 404 page.)')
   game.value = createSnakeGame({
     onFrame: (frame) => (gameFrame.value = frame),
@@ -87,12 +89,12 @@ const startGame = () => {
     }
   })
 }
-if (import.meta.client) {
-  window.addEventListener('keydown', (event) => {
-    if (!game.value) return
-    if (game.value.onKey(event.key)) event.preventDefault()
-  })
-}
+useEventListener('keydown', (event: KeyboardEvent) => {
+  if (!game.value || event.ctrlKey || event.metaKey || event.altKey) return
+  if (game.value.onKey(event.key)) event.preventDefault()
+})
+// leaving the page mid-game: the snake's timer must not crawl on behind it
+onUnmounted(() => game.value?.stop())
 
 // known pages, used for the "did you mean" hint, quick links and completion
 const QUICK_LINKS = [

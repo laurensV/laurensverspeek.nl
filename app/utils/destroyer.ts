@@ -58,13 +58,15 @@ export function spawnDebris(
   return particles
 }
 
-/** Advance every particle one frame (gravity + fade) and drop the dead ones. */
-export function advanceDebris(particles: DebrisParticle[]): DebrisParticle[] {
+/** Advance every particle (gravity + fade) and drop the dead ones. Speeds are per
+ * 1/60 s; `frames` says how many of those went by, so that debris falls equally
+ * fast on every screen. */
+export function advanceDebris(particles: DebrisParticle[], frames = 1): DebrisParticle[] {
   for (const particle of particles) {
-    particle.x += particle.vx
-    particle.y += particle.vy
-    particle.vy += 0.25
-    particle.life -= 0.025
+    particle.x += particle.vx * frames
+    particle.y += particle.vy * frames
+    particle.vy += 0.25 * frames
+    particle.life -= 0.025 * frames
   }
   return particles.filter((particle) => particle.life > 0)
 }

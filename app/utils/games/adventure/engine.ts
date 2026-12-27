@@ -244,7 +244,6 @@ export function advCommand(prev: AdvState, input: string): AdvResult {
         done: 'win'
       }
     }
-    if (item === 'coffee') return { lines: [ITEMS.coffee!.useText!], state }
     if (item === 'resume') {
       if (state.room !== 'postoffice') return { lines: ['you wave the resume around. no one is hiring in this room.'], state }
       state.flags.mailed = true
@@ -252,6 +251,8 @@ export function advCommand(prev: AdvState, input: string): AdvResult {
     }
     if (item === 'monitor') return { lines: ['it already does its one job: glowing.'], state }
     if (item === 'readme') return { lines: ['you read it again. still says to look where thumbs can reach.'], state }
+    const useText = ITEMS[item]?.useText
+    if (useText) return { lines: [useText], state }
     return { lines: [`you can't use that here.`], state }
   }
 

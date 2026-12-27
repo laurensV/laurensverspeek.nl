@@ -22,6 +22,18 @@ describe('adventure', () => {
     expect(lines.join('\n')).toContain('readme')
   })
 
+  it('keeps built-in function names out of the game', () => {
+    for (const command of ['constructor', 'go constructor', 'take constructor', 'examine constructor', 'use __proto__']) {
+      const { lines } = play(initialAdvState(), command)
+      expect(lines.join(' ')).not.toMatch(/function|undefined|object/i)
+    }
+  })
+
+  it('answers when the lantern is used', () => {
+    const { lines } = play({ ...initialAdvState(), inv: ['lantern'] }, 'use lantern')
+    expect(lines[0]).toContain('already lit')
+  })
+
   it('moves through exits and refuses missing ones', () => {
     const { state } = play(initialAdvState(), 'go west')
     expect(state.room).toBe('workshop')

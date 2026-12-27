@@ -90,7 +90,10 @@ export const ROOMS: Record<string, Room> = {
   }
 }
 
+// no prototype on the two tables that typed words are looked up in, so 'take
+// constructor' finds nothing instead of a built-in function
 export const ITEMS: Record<string, Item> = {
+  __proto__: null as never,
   readme: {
     desc: 'a crumpled README. it says: "the workshop tapes its spare keys where thumbs can reach."',
     takeText: 'taken. documentation is precious.'
@@ -124,6 +127,7 @@ export const ITEMS: Record<string, Item> = {
 }
 
 export const DIRS: Record<string, keyof Room['exits']> = {
+  __proto__: null as never,
   n: 'north', north: 'north', s: 'south', south: 'south',
   e: 'east', east: 'east', w: 'west', west: 'west',
   u: 'up', up: 'up', d: 'down', down: 'down'

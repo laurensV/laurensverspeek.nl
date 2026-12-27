@@ -62,6 +62,8 @@ const KEYS: Record<string, [number, number]> = {
   arrowright: [1, 0], d: [1, 0]
 }
 useEventListener('keydown', (event: KeyboardEvent) => {
+  // ctrl+s, ctrl+d and alt+← belong to the browser
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target as HTMLElement
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
   const dir = KEYS[event.key.toLowerCase()]

@@ -51,6 +51,14 @@ describe('advanceDebris', () => {
     expect(live.vy).toBeCloseTo(-0.75) // -1 + 0.25 gravity
     expect(live.life).toBeCloseTo(0.975)
   })
+
+  it('falls equally fast on a 120 Hz screen', () => {
+    const debris = () => ({ x: 0, y: 0, vx: 2, vy: 0, life: 1, color: '#fff' })
+    const [at60] = advanceDebris([debris()])
+    const [at120] = advanceDebris(advanceDebris([debris()], 0.5), 0.5)
+    expect(at120!.x).toBeCloseTo(at60!.x)
+    expect(at120!.life).toBeCloseTo(at60!.life)
+  })
 })
 
 describe('edgeScrollDrive', () => {

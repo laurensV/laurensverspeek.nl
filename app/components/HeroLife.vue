@@ -75,15 +75,16 @@ const fitTrail = () => {
   canvas.height = rect.height
 }
 
-const drawTrail = () => {
+// runs only while there are sparks to fade; the last frame leaves a clean canvas
+let lastTrailAt = 0
+const drawTrail = (now: number) => {
+  trailRaf = 0
   const canvas = trailRef.value
   const context = canvas?.getContext('2d')
   if (!canvas || !context) return
-  // a hidden tab paints nothing — keep the loop alive but skip the work
-  if (document.visibilityState === 'hidden') {
-    trailRaf = requestAnimationFrame(drawTrail)
-    return
-  }
+  // sparks last a third of a second on any screen, 60 or 144 frames a second
+  const elapsed = Math.min(100, now - lastTrailAt)
+  lastTrailAt = now
   context.clearRect(0, 0, canvas.width, canvas.height)
   for (const spark of sparks) {
     context.globalAlpha = spark.life * 0.5
@@ -91,11 +92,11 @@ const drawTrail = () => {
     context.beginPath()
     context.arc(spark.x, spark.y, 2 + spark.life * 3, 0, Math.PI * 2)
     context.fill()
-    spark.life -= 0.05
+    spark.life -= elapsed / 333
   }
   context.globalAlpha = 1
+  if (sparks.length) trailRaf = requestAnimationFrame(drawTrail)
   sparks = sparks.filter((spark) => spark.life > 0)
-  trailRaf = requestAnimationFrame(drawTrail)
 }
 
 const addSpark = (event: PointerEvent) => {
@@ -104,12 +105,12 @@ const addSpark = (event: PointerEvent) => {
   if (!rect) return
   sparks.push({ x: event.clientX - rect.left, y: event.clientY - rect.top, life: 1 })
   if (sparks.length > 60) sparks.shift()
+  if (trailRaf) return
+  lastTrailAt = performance.now()
+  trailRaf = requestAnimationFrame(drawTrail)
 }
 
-onMounted(() => {
-  fitTrail()
-  if (!reducedMotion()) trailRaf = requestAnimationFrame(drawTrail)
-})
+onMounted(fitTrail)
 useEventListener('resize', fitTrail)
 onUnmounted(() => cancelAnimationFrame(trailRaf))
 
@@ -117,7 +118,10 @@ onUnmounted(() => cancelAnimationFrame(trailRaf))
 let downX = 0
 let downY = 0
 const openFull = () => void navigateTo('/life')
+let pressed = false
 const onPointerDown = (event: PointerEvent) => {
+  if (event.button !== 0) return
+  pressed = true
   painting.value = true
   downX = event.clientX
   downY = event.clientY
@@ -125,6 +129,9 @@ const onPointerDown = (event: PointerEvent) => {
 }
 const onPointerMove = (event: PointerEvent) => { addSpark(event); paintAt(event) }
 const onPointerUp = (event: PointerEvent) => {
+  // only a press that started here counts, and never a right or middle click
+  if (!pressed || event.button !== 0) return
+  pressed = false
   const tapped = Math.abs(event.clientX - downX) + Math.abs(event.clientY - downY) < 8
   painting.value = false
   if (tapped) openFull()

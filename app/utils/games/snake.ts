@@ -43,17 +43,18 @@ export function createSnakeGame(
   ]
   let dir: Cell = { x: 1, y: 0 }
   let nextDir: Cell = dir
-  let food = spawnFood()
+  let food = spawnFood() ?? { x: 1, y: 1 }
   let score = 0
 
-  function spawnFood(): Cell {
-    while (true) {
-      const candidate = {
-        x: 1 + Math.floor(Math.random() * (W - 2)),
-        y: 1 + Math.floor(Math.random() * (SNAKE_H - 2))
+  /** A random free cell, or null when the snake fills the whole board. */
+  function spawnFood(): Cell | null {
+    const free: Cell[] = []
+    for (let y = 1; y < SNAKE_H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (!snake.some((c) => c.x === x && c.y === y)) free.push({ x, y })
       }
-      if (!snake.some((c) => c.x === candidate.x && c.y === candidate.y)) return candidate
     }
+    return free[Math.floor(Math.random() * free.length)] ?? null
   }
 
   function tick() {
@@ -72,7 +73,13 @@ export function createSnakeGame(
     snake.unshift(head)
     if (head.x === food.x && head.y === food.y) {
       score += 10
-      food = spawnFood()
+      const next = spawnFood()
+      if (!next) {
+        render()
+        end('board full — there is nothing left to eat. the snake has won')
+        return
+      }
+      food = next
     } else {
       snake.pop()
     }

@@ -231,7 +231,7 @@ const draw = (time: number) => {
     context.fillRect(particle.x, particle.y, 4, 4)
   }
   context.globalAlpha = 1
-  particles = advanceDebris(particles)
+  particles = advanceDebris(particles, dt * 60)
 
   // the ship: a small triangle pointing along its heading
   context.save()
@@ -326,6 +326,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     endMode()
     return
   }
+  if (event.ctrlKey || event.metaKey || event.altKey) return // the browser's own
   const key = event.key.toLowerCase()
   if (key === ' ' || key === 'spacebar') {
     event.preventDefault() // space fires, never scrolls the wreckage
