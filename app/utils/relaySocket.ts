@@ -58,27 +58,36 @@ export function createRelayConnection(
 
   const connect = () => {
     if (socket || leases <= 0) return
+    let own: WebSocket
     try {
-      socket = socketFactory(url)
+      own = socketFactory(url)
+      socket = own
     } catch {
       socket = null
       handlers.onFail?.()
       return
     }
-    socket.addEventListener('open', () => {
+    // every listener asks whether its socket is still the current one: a socket
+    // closed on purpose reports back later, when a new one may already be there
+    const isCurrent = () => socket === own
+    own.addEventListener('open', () => {
+      if (!isCurrent()) return
       retries = 0 // a good connection resets the backoff, so later drops retry too
       handlers.onOpen?.()
     })
-    socket.addEventListener('error', () => handlers.onFail?.())
-    socket.addEventListener('close', () => {
-      if (!socket) return // deliberate teardown nulled it first
+    own.addEventListener('error', () => {
+      if (isCurrent()) handlers.onFail?.()
+    })
+    own.addEventListener('close', () => {
+      if (!isCurrent()) return // deliberate teardown replaced or nulled it first
       socket = null
       handlers.onDrop?.()
       if (reconnect && leases > 0) {
         timer = setTimeout(connect, Math.min(maxDelayMs, baseDelayMs * ++retries))
       }
     })
-    socket.addEventListener('message', (event) => {
+    own.addEventListener('message', (event) => {
+      if (!isCurrent()) return
       let msg: unknown
       try {
         msg = JSON.parse(String(event.data))

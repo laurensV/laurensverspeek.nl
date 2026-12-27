@@ -83,7 +83,8 @@ const server = spawn('node', ['realtime/cursors-server.mjs'], {
     WORLD_FILE: join(scratch, 'world.json'),
     SCORES_FILE: join(scratch, 'scores.json'),
     WORLD_COOLDOWN_MS: '1500',
-    RACE_COUNTDOWN_MS: '150'
+    RACE_COUNTDOWN_MS: '150',
+    HEARTBEAT_MS: '1000'
   },
   stdio: ['ignore', 'pipe', 'inherit']
 })
@@ -513,6 +514,26 @@ try {
     a.send(42) // a bare number
     a.send({ type: 'scores-get' }) // a legit follow-up proves the relay is alive
     check('a non-object payload does not crash the relay', !!(await a.next('scores')))
+    // a frame that breaks the websocket protocol itself: a reserved opcode,
+    // written past the ws library straight onto the wire
+    const broken = new Client(URL)
+    await broken.open
+    broken.ws.on('error', () => {})
+    const wire = /** @type {any} */ (broken.ws)
+    wire._socket.write(Buffer.from([0x83, 0x80, 0, 0, 0, 0]))
+    await new Promise((resolve) => broken.ws.once('close', resolve))
+    a.send({ type: 'scores-get' })
+    check('a malformed frame does not crash the relay', !!(await a.next('scores')))
+    // a peer that vanished without a goodbye stops answering pings
+    const ghost = new Client(URL)
+    await ghost.open
+    const id = (await ghost.next('hello'))?.id
+    const asleep = /** @type {any} */ (ghost.ws)
+    asleep._socket.pause()
+    let left = await a.next('leave', 6000)
+    while (left && left.id !== id) left = await a.next('leave', 6000)
+    check('a peer that stopped answering is dropped', left?.id === id)
+    ghost.ws.terminate()
     a.close()
   }
   {

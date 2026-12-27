@@ -135,4 +135,29 @@ describe('createRelayConnection', () => {
     expect(conn.send({ type: 'hello' })).toBe(true)
     expect(latest().sent).toEqual(['{"type":"hello"}'])
   })
+
+  it('a late close of a released socket leaves the next connection alone', () => {
+    let drops = 0
+    const heard: unknown[] = []
+    const conn = createRelayConnection('ws://relay', { onFrame: (msg) => heard.push(msg), onDrop: () => drops++ }, {
+      socketFactory: factory, reconnect: true
+    })
+    const release = conn.acquire()
+    const old = latest()
+    old.close = () => { old.readyState = 2 } // the closing handshake takes a while
+    old.open()
+    release()
+    conn.acquire()
+    latest().open()
+    const count = FakeSocket.instances.length
+
+    old.fire('message', { data: '{"type":"stale"}' })
+    old.fire('error')
+    old.fire('close')
+    vi.advanceTimersByTime(60_000)
+    expect(drops).toBe(0)
+    expect(heard).toEqual([])
+    expect(conn.isOpen()).toBe(true)
+    expect(FakeSocket.instances).toHaveLength(count)
+  })
 })

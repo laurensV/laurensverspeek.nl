@@ -184,10 +184,33 @@ const broadcastDrawCount = () => {
   broadcastDraw(wire({ type: 'draw-count', online: drawMembers.size }))
 }
 
-const wss = new WebSocketServer({ port: PORT })
+// the largest honest frame (a burst of shared terminal lines) stays far below
+// this; ws itself would buffer up to 100 MB for anybody who asks
+const wss = new WebSocketServer({ port: PORT, maxPayload: 1024 * 1024 })
 let nextId = 1
 
+// a laptop that goes to sleep or a phone that loses its signal never says
+// goodbye, so ask now and then: who does not answer in time is dropped, and
+// 'close' clears their cursor, their matches and their seat
+const HEARTBEAT_MS = Number(process.env.HEARTBEAT_MS) || 30_000
+/** @type {WeakSet<import('ws').WebSocket>} asked, and not answered yet */
+const silent = new WeakSet()
+setInterval(() => {
+  for (const client of wss.clients) {
+    if (silent.has(client)) {
+      client.terminate()
+      continue
+    }
+    silent.add(client)
+    client.ping()
+  }
+}, HEARTBEAT_MS)
+
 wss.on('connection', (socket) => {
+  // a malformed or oversized frame makes ws emit 'error' on the socket, and an
+  // error nobody listens to ends the whole process. ws closes the socket itself.
+  socket.on('error', () => {})
+  socket.on('pong', () => silent.delete(socket))
   // clients.size already counts this socket, so reject once it would exceed the
   // cap — MAX_CLIENTS stay connected, the next one is turned away immediately
   if (wss.clients.size > MAX_CLIENTS) {
