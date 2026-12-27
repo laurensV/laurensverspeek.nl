@@ -51,6 +51,23 @@ const postUpdated: Record<string, string> = (() => {
   }
 })()
 
+// With site data blocked, merely touching localStorage throws, in the colour mode
+// script before anything of ours runs, and the page ends as a 500. Those visitors
+// get a storage that lasts as long as the page. Has to come before every script.
+const storageFallback = `for (const name of ['localStorage', 'sessionStorage']) {
+  try { window[name].length } catch {
+    const items = new Map()
+    Object.defineProperty(window, name, { configurable: true, value: {
+      get length() { return items.size },
+      key: (index) => [...items.keys()][index] ?? null,
+      getItem: (key) => items.get(String(key)) ?? null,
+      setItem: (key, value) => { items.set(String(key), String(value)) },
+      removeItem: (key) => { items.delete(String(key)) },
+      clear: () => items.clear()
+    } })
+  }
+}`
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-07-07',
 
@@ -112,7 +129,9 @@ export default defineNuxtConfig({
       // include wasm so Nuxt Content's SQLite engine (_nuxt/sqlite3*.wasm) is
       // precached — without it a cold offline launch can't run client-side
       // content queries (palette blog search, terminal `blog`, latest-posts)
-      globPatterns: ['**/*.{js,css,html,png,svg,ico,txt,xml,wasm}']
+      globPatterns: ['**/*.{js,css,html,png,svg,ico,txt,xml,wasm}'],
+      // only the browser's install dialog shows these
+      globIgnores: ['**/pwa-screenshot-*']
     }
   },
 
@@ -197,6 +216,7 @@ export default defineNuxtConfig({
     head: {
       title: 'Laurens Verspeek',
       htmlAttrs: { lang: 'en' },
+      script: [{ key: 'storage-fallback', innerHTML: storageFallback, tagPriority: 'critical' }],
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },

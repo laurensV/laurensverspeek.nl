@@ -45,7 +45,8 @@
               <div v-show="!imageLoaded" class="skeleton-block detail-thumb-skeleton" />
               <img
                 v-show="imageLoaded"
-                :src="project.thumbnailHover ?? project.thumbnail"
+                ref="image"
+                :src="preview"
                 :alt="`${project.title} preview`"
                 @load="imageLoaded = true"
                 @error="imageFailed = true"
@@ -84,9 +85,18 @@
     <!-- image lightbox -->
     <Teleport to="body">
       <Transition name="lightbox">
-        <div v-if="lightboxOpen" class="lightbox" role="dialog" aria-modal="true" aria-label="Project preview" @click="lightboxOpen = false">
+        <div
+          v-if="lightboxOpen"
+          ref="lightboxEl"
+          class="lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Project preview"
+          @click="lightboxOpen = false"
+          @keydown="onLightboxKeydown"
+        >
           <button class="lightbox-close" aria-label="Close preview">×</button>
-          <img :src="project.thumbnailHover ?? project.thumbnail" :alt="`${project.title} preview`">
+          <img :src="preview" :alt="`${project.title} preview`">
         </div>
       </Transition>
     </Teleport>
@@ -94,7 +104,6 @@
 </template>
 
 <script setup lang="ts">
-import { onKeyStroke } from '@vueuse/core'
 import { categories, projects } from '~/data/projects'
 
 const route = useRoute()
@@ -136,13 +145,15 @@ const packageJson = computed(() => {
   return JSON.stringify(pkg, null, 2)
 })
 
-const imageLoaded = ref(false)
-const imageFailed = ref(false)
-const lightboxOpen = ref(false)
+// the larger preview, unless that one is a video (those play on the cards)
+const preview = /\.(webm|mp4)$/.test(project.thumbnailHover ?? '')
+  ? project.thumbnail
+  : project.thumbnailHover ?? project.thumbnail
+const { image, loaded: imageLoaded, failed: imageFailed } = useImageState()
 
-onKeyStroke('Escape', () => {
-  if (lightboxOpen.value) lightboxOpen.value = false
-})
+const lightboxOpen = ref(false)
+const lightboxEl = ref<HTMLElement | null>(null)
+const { onKeydown: onLightboxKeydown } = useModalMenu(lightboxOpen, lightboxEl)
 
 const ogImage = `${SITE_URL}/og/project-${project.slug}.png`
 useSeo({

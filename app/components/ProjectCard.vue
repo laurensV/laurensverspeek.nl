@@ -12,6 +12,7 @@
         <!-- hidden via opacity, not display:none — lazy images inside display:none
              never intersect the viewport and therefore never load -->
         <img
+          ref="image"
           class="thumb thumb-default"
           :class="{ 'is-loading': !imageLoaded }"
           :src="project.thumbnail"
@@ -96,8 +97,7 @@ import { categories, type Project } from '~/data/projects'
 
 const props = defineProps<{ project: Project }>()
 
-const imageLoaded = ref(false)
-const imageFailed = ref(false)
+const { image, loaded: imageLoaded, failed: imageFailed } = useImageState()
 
 // the hover preview is a muted loop video (converted from the old heavy GIFs);
 // play it only while the card is hovered/focused so nothing decodes at rest
