@@ -7,7 +7,7 @@
       aria-label="Start menu"
       @click="toggleStart"
     >
-      <AppIcon name="grid" :size="14" /> lvOS
+      <AppIcon name="grid" :size="14" /> <span class="lvos-start-label">lvOS</span>
     </button>
     <DesktopStartMenu
       v-if="startOpen"
@@ -41,14 +41,11 @@
     </div>
 
     <!-- the tray: weather, battery, tiling, fullscreen, bell and clock sit
-         together at the right, like every desktop since 1995. On a phone the
-         two optional read-outs (weather, battery) collapse behind a ⋯ toggle so
-         the row can't overflow — and the toggle only appears when at least one
-         of them is actually present, so it's never a menu that opens onto
-         nothing. Tile and fullscreen stay in the row: they're always there. -->
+         together at the right, like every desktop since 1995. On a phone all
+         but the last three collapse behind a ⋯ toggle: next to the full row
+         there was no room left for a single window button. -->
     <div class="lvos-tray">
       <button
-        v-if="hasTrayExtras"
         class="lvos-tray-btn lvos-tray-toggle"
         :class="{ 'is-open': moreOpen }"
         :aria-expanded="moreOpen"
@@ -57,7 +54,7 @@
       >⋯</button>
       <!-- tapping any item bubbles up and dismisses the collapsed tray, so it
            doesn't hover over the app/window the tap just opened -->
-      <div class="lvos-tray-more" :class="{ 'is-open': moreOpen && hasTrayExtras }" @click="moreOpen = false">
+      <div class="lvos-tray-more" :class="{ 'is-open': moreOpen }" @click="moreOpen = false">
         <button
           v-if="weather.temp.value !== null"
           class="lvos-tray-btn lvos-weather"
@@ -71,26 +68,26 @@
           class="lvos-tray-btn lvos-battery"
           :title="`battery: ${battery.percent.value}% — ${battery.charging.value ? 'charging' : 'discharging'}`"
         >{{ battery.charging.value ? '⚡' : '▮' }}{{ battery.percent.value }}%</span>
+
+        <button
+          class="lvos-tray-btn lvos-tile"
+          title="Tile windows"
+          aria-label="Tile windows into a grid"
+          @click="emit('tile')"
+        >
+          <AppIcon name="grid" :size="14" />
+        </button>
+
+        <button
+          class="lvos-tray-btn lvos-fullscreen"
+          :aria-pressed="isFullscreen"
+          :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+          aria-label="Toggle fullscreen"
+          @click="toggleFullscreen"
+        >
+          <AppIcon :name="isFullscreen ? 'minimize' : 'maximize'" :size="14" />
+        </button>
       </div>
-
-      <button
-        class="lvos-tray-btn lvos-tile"
-        title="Tile windows"
-        aria-label="Tile windows into a grid"
-        @click="emit('tile')"
-      >
-        <AppIcon name="grid" :size="14" />
-      </button>
-
-      <button
-        class="lvos-tray-btn lvos-fullscreen"
-        :aria-pressed="isFullscreen"
-        :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
-        aria-label="Toggle fullscreen"
-        @click="toggleFullscreen"
-      >
-        <AppIcon :name="isFullscreen ? 'minimize' : 'maximize'" :size="14" />
-      </button>
 
       <button
         class="lvos-tray-btn lvos-volume"
@@ -191,13 +188,6 @@ const battery = useBattery()
 // a live temperature chip (Amsterdam)
 const weather = useWeatherChip()
 
-// only these two are collapsible; the ⋯ toggle appears solely when one of them
-// is present, so it can never open onto an empty menu
-const hasTrayExtras = computed(() =>
-  weather.temp.value !== null ||
-  (battery.supported.value && battery.percent.value !== null)
-)
-
 // browser fullscreen for the whole desktop page
 const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
@@ -287,6 +277,17 @@ const clock = computed(() =>
   }
 }
 
+@media (pointer: coarse) and (max-width: 30rem) {
+  .lvos-start {
+    min-height: 2.4rem;
+    padding: 0.55rem 0.8rem;
+  }
+
+  .lvos-start-label {
+    display: none;
+  }
+}
+
 .lvos-volume-pop {
   position: absolute;
   right: 0.5rem;
@@ -337,7 +338,7 @@ const clock = computed(() =>
   // off-screen; on desktop it stays visible so the upward hover preview
   // (which an overflow context would clip) still shows
   @media (pointer: coarse) {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     overflow-x: auto;
     scrollbar-width: none;
 
@@ -432,8 +433,8 @@ const clock = computed(() =>
     justify-content: center;
   }
 
-  // weather + battery collapse into a popover so the tray can't overflow a
-  // narrow phone; tile, fullscreen, volume, bell and clock stay in the row
+  // these collapse into a popover, so a narrow phone has room for the windows;
+  // volume, bell and clock stay in the row
   .lvos-tray-more {
     display: none;
 

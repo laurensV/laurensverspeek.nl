@@ -28,8 +28,10 @@ export function useLongPress<T = undefined>(
   let longPressed = false
 
   const start = (event: TouchEvent, payload?: T) => {
+    // a second finger makes it a pinch, not a press
+    clearTimeout(timer)
     const touch = event.touches[0]
-    if (!touch) return
+    if (!touch || event.touches.length > 1) return
     longPressed = false
     at = { x: touch.clientX, y: touch.clientY }
     const target = event.target as HTMLElement

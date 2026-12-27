@@ -40,7 +40,15 @@ export function useWindowManager(titles: Record<string, string> = {}) {
   // useState so the layout survives logging out and back in during a visit
   const windows = useState<DesktopWindow[]>(STATE_KEYS.lvosWindows, () => [])
 
+  // hand the stack out anew, from 11 up: pinned windows float 1000 above the rest
+  // (see the shell), and a counter that only climbs would reach them one day
+  const restack = () => {
+    zCounter = 10
+    for (const win of [...windows.value].sort((a, b) => a.z - b.z)) win.z = ++zCounter
+  }
+
   const focusWindow = (win: DesktopWindow) => {
+    if (zCounter > 900) restack()
     win.z = ++zCounter
   }
 
@@ -140,6 +148,11 @@ export function useWindowManager(titles: Record<string, string> = {}) {
   }
 
   // ---- pointer interactions ----
+  // a press on a titlebar only becomes a drag once the pointer really moves:
+  // a plain click must not un-maximize a window, or snap one that sits against
+  // the edge of the screen
+  const DRAG_THRESHOLD = 5
+  let pressed: { win: DesktopWindow, x: number, y: number } | null = null
   let dragging: DesktopWindow | null = null
   let dragOffset = { x: 0, y: 0 }
   let resizing: DesktopWindow | null = null
@@ -157,24 +170,40 @@ export function useWindowManager(titles: Record<string, string> = {}) {
   // transition would otherwise ease-chase every pointermove)
   const manipulating = ref<string | null>(null)
 
+  // keep getting the pointer's events when it crosses an app that lives in an
+  // iframe, or leaves the browser altogether
+  const capturePointer = (event: PointerEvent) => {
+    try {
+      (event.currentTarget as HTMLElement | null)?.setPointerCapture(event.pointerId)
+    } catch { /* the pointer is already gone */ }
+  }
+
   const startDrag = (win: DesktopWindow, event: PointerEvent) => {
     focusWindow(win)
+    if (event.button !== 0 || !event.isPrimary) return
+    capturePointer(event)
+    pressed = { win, x: event.clientX, y: event.clientY }
+  }
+
+  const beginDrag = ({ win, x, y }: { win: DesktopWindow, x: number, y: number }) => {
     if (win.maximized) {
       // dragging a maximized window "peels" it off under the cursor
       win.maximized = false
       restoreRect(win)
-      win.x = event.clientX - (win.width ?? 400) / 2
-      win.y = event.clientY - 14
+      win.x = x - (win.width ?? 400) / 2
+      win.y = y - 14
     }
+    win.snapped = null
     dragging = win
     manipulating.value = win.id
-    dragOffset = { x: event.clientX - win.x, y: event.clientY - win.y }
+    dragOffset = { x: x - win.x, y: y - win.y }
   }
 
   // dir is any combination of n/s/e/w (edges) or two of them (corners)
   const startResize = (win: DesktopWindow, event: PointerEvent, dir = 'se') => {
     focusWindow(win)
-    if (win.maximized) return
+    if (win.maximized || event.button !== 0 || !event.isPrimary) return
+    capturePointer(event)
     const el = (event.target as HTMLElement).closest<HTMLElement>('.lvos-window')
     resizing = win
     manipulating.value = win.id
@@ -211,6 +240,11 @@ export function useWindowManager(titles: Record<string, string> = {}) {
   }
 
   useEventListener('pointermove', (event: PointerEvent) => {
+    if (!event.isPrimary) return
+    if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > DRAG_THRESHOLD) {
+      beginDrag(pressed)
+      pressed = null
+    }
     if (dragging) {
       const win = dragging
       queueMove(() => {
@@ -236,8 +270,22 @@ export function useWindowManager(titles: Record<string, string> = {}) {
         win.height = rect.height
         // manual resize means the snap/maximize restore rect is stale
         win.restore = undefined
+        win.snapped = null
       })
     }
+  })
+
+  const endManipulation = () => {
+    pressed = null
+    dragging = null
+    resizing = null
+    manipulating.value = null
+    snapHint.value = null
+  }
+  // the browser took the pointer away (a system gesture): stay where we are
+  useEventListener('pointercancel', () => {
+    flushMove()
+    endManipulation()
   })
 
   useEventListener('pointerup', (event: PointerEvent) => {
@@ -250,17 +298,33 @@ export function useWindowManager(titles: Record<string, string> = {}) {
       if (zone === 'top') toggleMaximize(dragging)
       else if (zone) snap(dragging, zone)
     }
-    dragging = null
-    resizing = null
-    manipulating.value = null
-    snapHint.value = null
+    endManipulation()
+  })
+
+  // a smaller browser window (or a turned tablet) must not leave windows out of
+  // reach: snapped ones keep their zone, the rest move back into view
+  useEventListener('resize', () => {
+    for (const win of windows.value) {
+      if (win.maximized) continue
+      if (win.snapped) Object.assign(win, zoneRect(win.snapped))
+      else Object.assign(win, clampDragPosition(win.x, win.y, { x: 0, y: 0 }, window.innerWidth, window.innerHeight))
+    }
   })
 
   // Alt+Tab (Shift to reverse) cycles focus through the open windows, newest
   // stacking order first — the same idea as a desktop task switcher.
   const cycleWindows = (dir = 1) => {
     const next = nextInCycle(windows.value, dir)
-    if (next) focusWindow(next)
+    if (!next) return
+    if (dir < 0) {
+      // backwards the top window goes to the bottom of the stack; raising only
+      // the one below it would swap the same two for ever
+      const open = windows.value.filter((w) => !w.minimized).sort((a, b) => a.z - b.z)
+      const top = open.at(-1)!
+      top.z = open[0]!.z - 1
+      restack()
+    }
+    focusWindow(next)
   }
 
   // auto-tile every visible window into a grid (stacking order → row-major)

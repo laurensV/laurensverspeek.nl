@@ -29,7 +29,8 @@ export function useDesktopShortcuts(deps: {
   // Alt+R toggles the run dialog
   useEventListener('keydown', (event: KeyboardEvent) => {
     if (deps.locked.value || !event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.key.toLowerCase() !== 'r') return
+    // by position too: alt+r types ® on a Mac
+    if (event.key.toLowerCase() !== 'r' && event.code !== 'KeyR') return
     event.preventDefault()
     deps.runOpen.value = !deps.runOpen.value
   })

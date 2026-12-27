@@ -73,8 +73,8 @@
         :key="win.id"
         :win="win"
         :wide="isWideWindow(win.id)"
-        :peek="peekedId === win.id"
-        :dimmed="peekedId !== null && peekedId !== win.id"
+        :peek="peeked === win.id"
+        :dimmed="peeked !== null && peeked !== win.id"
         :flush="win.id === 'terminal'"
         :class="{ 'is-manipulated': manipulating === win.id }"
         :style="windowStyle(win)"
@@ -276,6 +276,9 @@ const volumeOpen = ref(false)
 const booting = ref(false)
 // which window the taskbar is currently peeking (Aero-peek highlight)
 const peekedId = ref<string | null>(null)
+// closing a window takes its taskbar button away from under the pointer, and
+// that button then never says that the pointer left
+const peeked = computed(() => (windows.value.some((w) => w.id === peekedId.value) ? peekedId.value : null))
 
 // ---- toast notifications ----
 const { toasts, history, unread, notify, markRead, clearHistory } = useDesktopToasts()
@@ -297,6 +300,9 @@ const screensaverOn = computed(
 // while idle stays true, one wake dismiss should hold until real activity resets it
 watch(idle, (isIdle) => {
   if (!isIdle) dismissedIdle.value = false
+  // what happens inside an iframe (the browser, the playground) is never seen
+  // here, so somebody who is busy in one looks idle
+  else if (document.activeElement instanceof HTMLIFrameElement) dismissedIdle.value = true
 })
 const wakeScreensaver = () => (dismissedIdle.value = true)
 // the saver joins the one process table while the desktop lives — ps sees it,
@@ -327,8 +333,8 @@ const cycleWallpaper = () => notify('🖼', 'Wallpaper changed', nextWallpaper()
 const openTitleMenu = (win: DesktopWindow, event: MouseEvent) => {
   focusWindow(win)
   titleMenu.open = true
-  titleMenu.x = event.clientX
-  titleMenu.y = event.clientY
+  titleMenu.x = Math.max(0, Math.min(event.clientX, window.innerWidth - 170))
+  titleMenu.y = Math.max(0, Math.min(event.clientY, window.innerHeight - 190))
   titleMenu.winId = win.id
 }
 const titleMenuWin = computed(() => windows.value.find((w) => w.id === titleMenu.winId))
@@ -375,16 +381,17 @@ const nudgeUpdates = async () => {
   }
 }
 
+const nudgeTimers: ReturnType<typeof setTimeout>[] = []
 const onBootDone = () => {
   booting.value = false
   // touch has no right-click — it long-presses the desktop instead (see the
   // onDesktopTouchStart handler), so tell each pointer the truth
   const coarse = window.matchMedia('(pointer: coarse)').matches
   notify('⚡', 'Welcome to lvOS 2.0', coarse ? 'long-press the desktop for a menu' : 'right-click the desktop for a menu')
-  setTimeout(() => void nudgeUpdates(), 12_000)
+  nudgeTimers.push(setTimeout(() => void nudgeUpdates(), 12_000))
   // the battery nudge tells the truth where the Battery API exists, and
   // keeps the classic bit where it doesn't
-  setTimeout(() => {
+  nudgeTimers.push(setTimeout(() => {
     const pct = battery.percent.value
     if (!battery.supported.value || pct === null) {
       notify('🔋', 'Battery low', 'plug in your creativity')
@@ -393,8 +400,9 @@ const onBootDone = () => {
     } else {
       notify('🔋', `Battery at ${pct}%${battery.charging.value ? ', charging' : ''}`, 'plug in your creativity anyway')
     }
-  }, 6000)
+  }, 6000))
 }
+onUnmounted(() => nudgeTimers.forEach(clearTimeout))
 
 // About This Computer (DesktopAbout) shows uptime since this mount
 const sessionStart = Date.now()
@@ -420,6 +428,11 @@ const openVim = (path: string) => {
   vimOpenPath.value = path
   openWindow('vim')
 }
+// the title says which file is open
+watch([vimOpenPath, () => windows.value.length], () => {
+  const win = windows.value.find((w) => w.id === 'vim')
+  if (win) win.title = `vim — ~/${vimOpenPath.value ?? 'notes.txt'}`
+})
 
 const openBlogPost = (path: string) => {
   blogOpenPath.value = path
