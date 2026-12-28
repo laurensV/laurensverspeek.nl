@@ -11,7 +11,13 @@ import { fileURLToPath } from 'node:url'
 
 const ogDir = fileURLToPath(new URL('../.output/public/og', import.meta.url))
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Inter:wght@300..900&family=JetBrains+Mono:wght@400;600;700&display=swap'
+// the site's own fonts, inlined: a page made with setContent may not fetch them
+/** @param {string} family @param {string} file */
+const fontFace = (family, file) => {
+  const data = readFileSync(new URL(`../public/fonts/${file}`, import.meta.url)).toString('base64')
+  return `@font-face{font-family:"${family}";font-weight:100 900;src:url(data:font/woff2;base64,${data}) format("woff2")}`
+}
+const FONTS = fontFace('Inter', 'inter-latin.woff2') + fontFace('JetBrains Mono', 'jetbrains-mono-latin.woff2')
 
 /** @param {{ browser: import('@playwright/test').Browser }} ctx */
 export const rasterizeOgCards = async ({ browser }) => {
@@ -36,10 +42,9 @@ export const rasterizeOgCards = async ({ browser }) => {
     // rasterizes in Inter / JetBrains Mono rather than a fallback
     await page.setContent(
       `<!doctype html><html><head><meta charset="utf-8">`
-      + `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>`
-      + `<link href="${FONTS}" rel="stylesheet"></head>`
+      + `<style>${FONTS}</style></head>`
       + `<body style="margin:0">${markup}</body></html>`,
-      { waitUntil: 'networkidle' }
+      { waitUntil: 'load' }
     )
     await page.evaluate(() => document.fonts.ready)
     const el = await page.$('svg')
