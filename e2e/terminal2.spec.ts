@@ -4,7 +4,7 @@ import { openTerminal, pressTerminalKey, run } from './helpers'
 test('stats explains itself when analytics is not configured', async ({ page }) => {
   await openTerminal(page)
   await run(page, 'stats')
-  await expect(page.locator('.terminal-output')).toContainText('analytics is not enabled')
+  await expect(page.locator('.terminal-output')).toContainText('visitors are not being counted')
 })
 
 test('| copy sends piped output to the clipboard', async ({ page, context }) => {

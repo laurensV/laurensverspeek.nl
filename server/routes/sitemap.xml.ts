@@ -48,8 +48,11 @@ const postSlugs = (): string[] => {
 }
 
 export default defineEventHandler((event) => {
+  // pages that have nothing to say as long as what they show is switched off
+  const { goatcounter, cursorsWs } = useRuntimeConfig(event).public
+  const empty = [...(goatcounter ? [] : ['/stats']), ...(cursorsWs ? [] : ['/status'])]
   const urls: { loc: string, lastmod: string }[] = [
-    ...Object.entries(PAGE_SOURCES).map(([path, sources]) => ({
+    ...Object.entries(PAGE_SOURCES).filter(([path]) => !empty.includes(path)).map(([path, sources]) => ({
       loc: path,
       lastmod: gitDate(...sources)
     })),

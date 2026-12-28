@@ -4,14 +4,14 @@
       <p class="overline mb-2">status $ ping relay</p>
       <h1 class="title is-2 mb-2">Multiplayer status</h1>
       <p class="subtitle is-6 has-text-grey mb-5">
-        This site has a live, multiplayer layer over a tiny WebSocket relay. Here's whether it's up — and who's around right now.
+        On this site you can meet other visitors: see their cursors, chat, play and draw together. Here you see whether that is on, and who is around.
       </p>
 
       <!-- top banner: online vs solo -->
       <div class="status-banner is-family-code" :class="online ? 'is-online' : 'is-solo'" data-testid="status-banner">
         <span class="status-dot" aria-hidden="true" />
-        <span v-if="online">multiplayer online — the relay is configured and this page is connected.</span>
-        <span v-else>running in solo / offline mode — no relay is configured on this build, so multiplayer features are inert.</span>
+        <span v-if="online">multiplayer is on — you can meet other visitors on this site.</span>
+        <span v-else>multiplayer is switched off at the moment. Everything still works, you just play and draw on your own.</span>
       </div>
 
       <!-- live numbers, only meaningful when the relay is configured -->
@@ -33,9 +33,6 @@
           <span class="status-metric-label">pixel board filled</span>
         </div>
       </div>
-      <p v-else class="status-solo-note is-family-code has-text-grey">
-        // live counts appear here when the site is built with NUXT_PUBLIC_CURSORS_WS=&lt;wss url&gt;
-      </p>
 
       <!-- feature roster -->
       <h2 class="status-subhead is-family-code">features</h2>
@@ -44,13 +41,13 @@
           <span class="status-feature-name">{{ feature.name }}</span>
           <span class="status-feature-desc has-text-grey">{{ feature.desc }}</span>
           <span class="status-feature-state is-family-code" :class="online ? 'is-up' : 'is-down'">
-            {{ online ? 'available' : 'offline' }}
+            {{ online ? 'on' : 'off' }}
           </span>
         </li>
       </ul>
 
       <p class="status-foot is-family-code is-size-7 has-text-grey mt-5">
-        // the relay is an optional, external service — the site itself stays fully static and works with it switched off.
+        // multiplayer runs on a small server next to this site; the rest of the site never needs it.
       </p>
     </div>
   </section>
@@ -175,10 +172,6 @@ const features = [
   }
 }
 
-.status-solo-note {
-  margin-top: 1.25rem;
-  font-size: 0.8rem;
-}
 
 .status-subhead {
   margin: 2.25rem 0 0.75rem;

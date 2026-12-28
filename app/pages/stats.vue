@@ -3,14 +3,13 @@
     <div class="container stats-container">
       <p class="overline mb-2">stats $ cat visitors.log</p>
       <h1 class="title is-2">Traffic, in public</h1>
-      <p class="subtitle is-5 has-text-grey mb-5">
+      <p v-if="enabled" class="subtitle is-5 has-text-grey mb-5">
         Cookie-free counters straight from GoatCounter — the same numbers anyone can query.
       </p>
 
       <div v-if="!enabled" class="stats-off is-family-code">
         <p>$ stats</p>
-        <p class="stats-muted">analytics is not enabled on this build — no tracking, and therefore no stats.</p>
-        <p class="stats-muted">(enable by building with NUXT_PUBLIC_GOATCOUNTER=&lt;code&gt;)</p>
+        <p class="stats-muted">visitors are not being counted at the moment, so there is nothing to show here.</p>
       </div>
 
       <div v-else class="stats-board is-family-code" data-testid="stats-board">

@@ -113,8 +113,7 @@ export function createSiteCommands(ctx: TerminalContext): Record<string, Termina
       description: 'Visitor stats (public GoatCounter counters)',
       exec: async () => {
         if (!goatcounter) {
-          muted('analytics is not enabled on this build — no tracking, and therefore no stats.')
-          muted(`(enable by building with NUXT_PUBLIC_GOATCOUNTER=<code>)`)
+          muted('visitors are not being counted at the moment, so there is nothing to show.')
           return
         }
         const stopSpin = ctx.spin(`fetching from ${goatcounter}.goatcounter.com ...`)

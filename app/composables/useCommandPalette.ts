@@ -84,6 +84,7 @@ export function useCommandPalette() {
   const { toggleCrt } = useSiteEffects()
   const { accents, setAccent } = useAccent()
   const timeMachine = useTimeMachine()
+  const { goatcounter, cursorsWs } = useRuntimeConfig().public
 
   const open = () => (isOpen.value = true)
   const close = () => (isOpen.value = false)
@@ -163,8 +164,9 @@ export function useCommandPalette() {
     { id: 'keys', label: 'Public keys', icon: 'terminal', section: 'Pages', keywords: 'pgp ssh gpg fingerprint public key', perform: () => go('/keys') },
     { id: 'museum', label: 'Museum', icon: 'layers', section: 'Pages', keywords: 'exhibits features catalog easter eggs', perform: () => go('/museum') },
     { id: 'keyboard', label: 'Keyboard shortcuts', icon: 'terminal', section: 'Pages', keywords: 'keys shortcuts reference vim chords', perform: () => go('/keyboard') },
-    { id: 'stats', label: 'Stats', icon: 'code', section: 'Pages', keywords: 'analytics counters visits traffic', perform: () => go('/stats') },
-    { id: 'status', label: 'Status', icon: 'monitor', section: 'Pages', keywords: 'relay health uptime services', perform: () => go('/status') },
+    // both pages are empty when what they show isn't switched on for this build
+    ...(goatcounter ? [{ id: 'stats', label: 'Stats', icon: 'code', section: 'Pages', keywords: 'analytics counters visits traffic', perform: () => go('/stats') } satisfies PaletteAction] : []),
+    ...(cursorsWs ? [{ id: 'status', label: 'Status', icon: 'monitor', section: 'Pages', keywords: 'relay health uptime services', perform: () => go('/status') } satisfies PaletteAction] : []),
     ...projects.map<PaletteAction>((project) => ({
       id: `project-${project.slug}`,
       label: project.title,
