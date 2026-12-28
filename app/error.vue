@@ -369,6 +369,7 @@ onMounted(focusInput)
 
 .error-input {
   flex: 1;
+  min-width: 0; // an input is about 20 letters wide by itself: too much for a phone
   border: none;
   outline: none;
   background: none;
