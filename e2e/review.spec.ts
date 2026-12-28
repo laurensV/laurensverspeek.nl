@@ -312,6 +312,24 @@ test.describe('without a service worker', () => {
   })
 })
 
+// Chromium quits when a worker is stopped by force while it is still storing what
+// the first visit loaded: wait until the number of kept files stands still
+const workerIsDone = async (page: Page) => {
+  let files = -1
+  await expect.poll(async () => {
+    const before = files
+    files = await page.evaluate(async () => (await (await caches.open('assets')).keys()).length)
+    return files > 0 && files === before
+  }, { intervals: [500] }).toBe(true)
+}
+
+const stopWorker = async (page: Page) => {
+  await workerIsDone(page)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('ServiceWorker.enable')
+  await cdp.send('ServiceWorker.stopAllWorkers')
+}
+
 test('the time machine keeps its state when the worker was stopped', async ({ page, context }) => {
   await page.goto('/')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 20000 })
@@ -322,9 +340,7 @@ test('the time machine keeps its state when the worker was stopped', async ({ pa
   })
   await context.route('https://cdn.jsdelivr.net/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>the old site</body></html>' }))
-  const cdp = await context.newCDPSession(page)
-  await cdp.send('ServiceWorker.enable')
-  await cdp.send('ServiceWorker.stopAllWorkers')
+  await stopWorker(page)
   await page.goto('/about')
   await expect(page.locator('body')).toContainText('the old site')
   await expect(page.locator('#__tm_bar')).toBeVisible()
@@ -332,10 +348,10 @@ test('the time machine keeps its state when the worker was stopped', async ({ pa
   await expect(page.locator('.hero-name')).toBeVisible()
 })
 
-test('a stopped worker still answers offline, also for a filtered list', async ({ page, context }) => {
+test('a stopped worker still answers offline, also for a filtered list', async ({ page }) => {
   // setOffline does not cut what a service worker fetches: use a server of our
   // own that can really go away
-  const port = 4174
+  const port = 4174 + 2 * test.info().parallelIndex
   const server = spawn('node', ['scripts/serve-static.mjs'], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' })
   try {
     await expect(async () => {
@@ -343,10 +359,9 @@ test('a stopped worker still answers offline, also for a filtered list', async (
     }).toPass()
     await page.goto(`http://localhost:${port}/`)
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 20000 })
+    await workerIsDone(page)
     server.kill()
-    const cdp = await context.newCDPSession(page)
-    await cdp.send('ServiceWorker.enable')
-    await cdp.send('ServiceWorker.stopAllWorkers')
+    await stopWorker(page)
     await page.goto(`http://localhost:${port}/blog?tag=nuxt`)
     await expect(page.locator('.blog-entry').first()).toBeVisible()
     await page.goto(`http://localhost:${port}/no-such-page`)
@@ -356,8 +371,8 @@ test('a stopped worker still answers offline, also for a filtered list', async (
   }
 })
 
-test('offline: the main pages open, and so does what was opened before', async ({ page, context }) => {
-  const port = 4175
+test('offline: the main pages open, and so does what was opened before', async ({ page }) => {
+  const port = 4175 + 2 * test.info().parallelIndex
   const at = (path: string) => `http://localhost:${port}${path}`
   const server = spawn('node', ['scripts/serve-static.mjs'], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' })
   const kept = (path: string) => page.evaluate(async (url) => !!await caches.match(url, { ignoreVary: true }), at(path))
@@ -373,10 +388,9 @@ test('offline: the main pages open, and so does what was opened before', async (
     await page.locator('.blog-entry', { hasText: 'merge vs rebase' }).locator('a').first().click()
     await expect(page).toHaveURL(/git-merge-vs-rebase$/)
     await expect.poll(() => kept('/blog/git-merge-vs-rebase')).toBe(true)
+    await workerIsDone(page)
     server.kill()
-    const cdp = await context.newCDPSession(page)
-    await cdp.send('ServiceWorker.enable')
-    await cdp.send('ServiceWorker.stopAllWorkers')
+    await stopWorker(page)
     for (const path of ['/', '/about', '/projects', '/blog', '/contact', '/cv', '/museum', '/blog/git-merge-vs-rebase']) {
       await page.goto(at(path))
       await expect(page.locator('h1').first(), path).toBeVisible()

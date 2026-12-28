@@ -43,7 +43,9 @@ export const offlineManifest = (root) =>
       // the addresses of pages have no .html
       .map((entry) => ({ ...entry, url: entry.url.replace(/(^|\/)index\.html$/, '').replace(/\.html$/, '') || '/' }))
       .map((entry) => [entry.url, entry]))
-    for (const url of pageFiles.flatMap((file) => startAssets(readFileSync(join(root, file), 'utf8')))) {
+    // `nuxt build` makes no pages, only `nuxt generate` does
+    const pages = pageFiles.filter((file) => entries.some(({ url }) => url === file))
+    for (const url of pages.flatMap((file) => startAssets(readFileSync(join(root, file), 'utf8')))) {
       // the name holds a hash of the content, hence no revision
       files.set(url, { url, revision: null, size: statSync(join(root, url)).size })
     }

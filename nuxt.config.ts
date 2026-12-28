@@ -132,6 +132,8 @@ export default defineNuxtConfig({
       // the scripts and styles they start with. All the rest is kept once it has
       // been opened (the rules in app/sw.ts)
       globPatterns: OFFLINE_FILES,
+      // a plain `nuxt build` has no pages to find; an e2e test checks the list
+      globStrict: false,
       manifestTransforms: [offlineManifest(fileURLToPath(new URL('.output/public', import.meta.url)))]
     }
   },

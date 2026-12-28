@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OFFLINE_FILES, startAssets } from '../scripts/offline-files.mjs'
+import { OFFLINE_FILES, offlineManifest, startAssets } from '../scripts/offline-files.mjs'
 
 describe('offline files', () => {
   it('takes the scripts and styles a page starts with, not the ones it might need', () => {
@@ -15,5 +15,11 @@ describe('offline files', () => {
 
   it('names the home page and the pages in folders', () => {
     expect(OFFLINE_FILES).toEqual(expect.arrayContaining(['index.html', '_payload.json', 'about/index.html', 'offline.html']))
+  })
+
+  it('lists the main payloads only, and copes with a build without pages', () => {
+    const entry = (url: string) => ({ url, revision: 'a', size: 1 })
+    const { manifest } = offlineManifest('/nowhere')(['about/_payload.json', 'changelog/_payload.json', 'offline.html'].map(entry))
+    expect(manifest.map(({ url }) => url)).toEqual(['about/_payload.json', 'offline'])
   })
 })
