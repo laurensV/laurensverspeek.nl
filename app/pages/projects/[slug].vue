@@ -14,6 +14,33 @@
         <span v-if="project.role">{{ project.role }}</span>
       </p>
 
+      <component
+        :is="project.thumbnail && !imageFailed ? 'button' : 'div'"
+        class="detail-thumb mb-5"
+        :class="{ 'is-zoomable': project.thumbnail && !imageFailed }"
+        :style="{ viewTransitionName: `project-thumb-${project.slug}` }"
+        :aria-label="project.thumbnail && !imageFailed ? 'Enlarge preview' : undefined"
+        @click="project.thumbnail && !imageFailed && openLightbox(project.thumbnail)"
+      >
+        <template v-if="project.thumbnail && !imageFailed">
+          <!-- shown as soon as the browser has it: this is the first thing on the
+               page, so it can't wait for the scripts -->
+          <img
+            ref="image"
+            :src="project.thumbnail"
+            :srcset="imageSrcset(project.thumbnail)"
+            sizes="(max-width: 1087px) 100vw, 64rem"
+            :alt="`${project.title} preview`"
+            fetchpriority="high"
+            @error="imageFailed = true"
+          >
+          <span class="detail-thumb-zoom is-family-code" aria-hidden="true">[ click to zoom ]</span>
+        </template>
+        <div v-else class="thumb-fallback is-family-code">
+          <span>&lt;{{ project.slug }} /&gt;</span>
+        </div>
+      </component>
+
       <div class="columns">
         <div class="column is-7">
           <div class="content is-medium">
@@ -23,40 +50,30 @@
           <div class="is-flex is-flex-wrap-wrap mt-5" style="gap: 0.75rem">
             <CmdButton v-if="project.url" :href="project.url" variant="primary">
               <AppIcon name="external" :size="15" />
-              visit project
+              {{ siteLabel(project) }}
             </CmdButton>
             <CmdButton v-if="project.source" :href="project.source">
               <AppIcon name="code" :size="15" />
-              git clone
+              source code
             </CmdButton>
           </div>
         </div>
 
-        <div class="column is-4 is-offset-1">
-          <component
-            :is="project.thumbnail && !imageFailed ? 'button' : 'div'"
-            class="detail-thumb mb-4"
-            :class="{ 'is-zoomable': project.thumbnail && !imageFailed }"
-            :style="{ viewTransitionName: `project-thumb-${project.slug}` }"
-            :aria-label="project.thumbnail && !imageFailed ? 'Enlarge preview' : undefined"
-            @click="project.thumbnail && !imageFailed && (lightboxOpen = true)"
+        <div class="column is-5">
+          <button
+            v-if="secondImage"
+            class="detail-thumb detail-second is-zoomable mb-4"
+            aria-label="Enlarge second preview"
+            @click="openLightbox(secondImage)"
           >
-            <template v-if="project.thumbnail && !imageFailed">
-              <div v-show="!imageLoaded" class="skeleton-block detail-thumb-skeleton" />
-              <img
-                v-show="imageLoaded"
-                ref="image"
-                :src="preview"
-                :alt="`${project.title} preview`"
-                @load="imageLoaded = true"
-                @error="imageFailed = true"
-              >
-              <span v-show="imageLoaded" class="detail-thumb-zoom is-family-code" aria-hidden="true">[ click to zoom ]</span>
-            </template>
-            <div v-else class="thumb-fallback is-family-code">
-              <span>&lt;{{ project.slug }} /&gt;</span>
-            </div>
-          </component>
+            <img
+              :src="secondImage"
+              :srcset="imageSrcset(secondImage)"
+              sizes="(max-width: 768px) 100vw, 27rem"
+              :alt="`${project.title}, another view`"
+              loading="lazy"
+            >
+          </button>
           <p class="is-family-code is-size-7 has-text-grey mb-2">$ cat package.json</p>
           <pre class="detail-pkg is-family-code">{{ packageJson }}</pre>
         </div>
@@ -96,7 +113,7 @@
           @keydown="onLightboxKeydown"
         >
           <button class="lightbox-close" aria-label="Close preview">×</button>
-          <img :src="preview" :alt="`${project.title} preview`">
+          <img :src="lightboxImage" :alt="`${project.title} preview`">
         </div>
       </Transition>
     </Teleport>
@@ -105,6 +122,8 @@
 
 <script setup lang="ts">
 import { categories, projects } from '~/data/projects'
+import { siteLabel } from '~/utils/projectLinks'
+import { imageSrcset } from '~/utils/imageSrcset'
 
 const route = useRoute()
 
@@ -145,13 +164,16 @@ const packageJson = computed(() => {
   return JSON.stringify(pkg, null, 2)
 })
 
-// the larger preview, unless that one is a video (those play on the cards)
-const preview = /\.(webm|mp4)$/.test(project.thumbnailHover ?? '')
-  ? project.thumbnail
-  : project.thumbnailHover ?? project.thumbnail
-const { image, loaded: imageLoaded, failed: imageFailed } = useImageState()
+// the picture a card shows on hover, unless that is a video
+const secondImage = /\.(webm|mp4)$/.test(project.thumbnailHover ?? '') ? undefined : project.thumbnailHover
+const { image, failed: imageFailed } = useImageState()
 
 const lightboxOpen = ref(false)
+const lightboxImage = ref('')
+const openLightbox = (src: string) => {
+  lightboxImage.value = src
+  lightboxOpen.value = true
+}
 const lightboxEl = ref<HTMLElement | null>(null)
 const { onKeydown: onLightboxKeydown } = useModalMenu(lightboxOpen, lightboxEl)
 
@@ -195,6 +217,13 @@ useJsonLd({
   border-radius: var(--bulma-radius-large);
   background-color: var(--bulma-scheme-main-bis);
 
+  // full width, but the story still starts on the first screen
+  @media (min-width: 769px) {
+    &:not(.detail-second) {
+      aspect-ratio: 21 / 9;
+    }
+  }
+
   &.is-zoomable {
     cursor: zoom-in;
 
@@ -229,12 +258,6 @@ useJsonLd({
     transition: opacity 0.2s ease;
   }
 
-  .detail-thumb-skeleton {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-  }
-
   .thumb-fallback {
     display: flex;
     align-items: center;
@@ -257,8 +280,8 @@ useJsonLd({
   color: var(--bulma-text);
   font-size: 0.72rem;
   line-height: 1.6;
-  overflow-x: auto;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .related {

@@ -90,5 +90,5 @@ Both are **off by default** and activate via environment variables at build time
 ## Editing content
 
 - Blog posts: `content/blog/*.md` (frontmatter: `title`, `date`, `description`, `tags`)
-- Projects (incl. detail-page stories): `app/data/projects.ts`
+- Projects (incl. detail-page stories): `app/data/projects.ts`. An image comes in two sizes: `ffmpeg -i shot.png -vf "scale='min(1600,iw)':-2" -quality 80 public/img/projects/name.webp`, and the same with 800 to `name-800.webp`
 - Bio, skills, timeline, socials: `app/data/profile.ts`

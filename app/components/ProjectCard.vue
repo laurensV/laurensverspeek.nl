@@ -1,5 +1,5 @@
 <template>
-  <div class="project-card" @mouseenter="playHover" @mouseleave="pauseHover" @focusin="playHover" @focusout="pauseHover">
+  <div class="project-card" @mouseenter="startHover" @mouseleave="pauseHover" @focusin="startHover" @focusout="pauseHover">
     <span class="corner is-tl" aria-hidden="true" /><span class="corner is-tr" aria-hidden="true" /><span class="corner is-bl" aria-hidden="true" /><span class="corner is-br" aria-hidden="true" />
 
     <NuxtLink
@@ -8,14 +8,15 @@
       :style="{ viewTransitionName: `project-thumb-${project.slug}` }"
     >
       <template v-if="project.thumbnail && !imageFailed">
+        <!-- the image covers its skeleton as soon as the browser has it, without
+             waiting for the page's scripts -->
         <div v-show="!imageLoaded" class="skeleton-block project-thumb-skeleton" />
-        <!-- hidden via opacity, not display:none — lazy images inside display:none
-             never intersect the viewport and therefore never load -->
         <img
           ref="image"
           class="thumb thumb-default"
-          :class="{ 'is-loading': !imageLoaded }"
           :src="project.thumbnail"
+          :srcset="imageSrcset(project.thumbnail)"
+          :sizes="THUMB_SIZES"
           :alt="`${project.title} thumbnail`"
           loading="lazy"
           @load="imageLoaded = true"
@@ -24,24 +25,27 @@
         <!-- hover preview: a lightweight muted loop video (converted from the old
              multi-MB GIFs), or a plain image for non-video previews -->
         <video
-          v-if="project.thumbnailHover && imageLoaded && hoverIsVideo"
+          v-if="project.thumbnailHover && hovered && hoverIsVideo"
           ref="hoverVideo"
           class="thumb thumb-hover"
           muted
           loop
           playsinline
-          preload="none"
+          autoplay
           :aria-label="`${project.title} preview`"
         >
           <source :src="project.thumbnailHover" type="video/webm">
           <source :src="project.thumbnailHover.replace(/\.webm$/, '.mp4')" type="video/mp4">
         </video>
         <img
-          v-else-if="project.thumbnailHover && imageLoaded"
+          v-else-if="project.thumbnailHover && hovered"
           class="thumb thumb-hover"
+          :class="{ 'is-loading': !hoverLoaded }"
           :src="project.thumbnailHover"
-          :alt="`${project.title} preview`"
-          loading="lazy"
+          :srcset="imageSrcset(project.thumbnailHover)"
+          :sizes="THUMB_SIZES"
+          alt=""
+          @load="hoverLoaded = true"
         >
       </template>
       <div v-else class="thumb-fallback is-family-code">
@@ -77,7 +81,7 @@
         rel="noopener"
         class="card-link"
       >
-        <span class="card-link-prompt">$</span> git clone
+        <span class="card-link-prompt">$</span> source code
       </a>
       <a
         v-if="project.url"
@@ -86,7 +90,7 @@
         rel="noopener"
         class="card-link"
       >
-        <span class="card-link-prompt">$</span> ./visit
+        <span class="card-link-prompt">$</span> {{ siteLabel(project) }}
       </a>
     </footer>
   </div>
@@ -94,16 +98,27 @@
 
 <script setup lang="ts">
 import { categories, type Project } from '~/data/projects'
+import { siteLabel } from '~/utils/projectLinks'
+import { imageSrcset } from '~/utils/imageSrcset'
 
 const props = defineProps<{ project: Project }>()
 
 const { image, loaded: imageLoaded, failed: imageFailed } = useImageState()
 
-// the hover preview is a muted loop video (converted from the old heavy GIFs);
-// play it only while the card is hovered/focused so nothing decodes at rest
+// the grid: one column on a phone, two on a tablet, three from 1024px
+const THUMB_SIZES = '(max-width: 768px) 100vw, (max-width: 1023px) 50vw, 27rem'
+
+// the hover preview (a muted loop video, or a second picture) is only fetched
+// once somebody hovers or tabs to the card: a phone never shows it
 const hoverVideo = ref<HTMLVideoElement | null>(null)
 const hoverIsVideo = computed(() => /\.(webm|mp4)$/.test(props.project.thumbnailHover ?? ''))
-const playHover = () => { void hoverVideo.value?.play().catch(() => {}) }
+const hovered = ref(false)
+const hoverLoaded = ref(false)
+const startHover = () => {
+  if (!window.matchMedia('(hover: hover)').matches) return
+  hovered.value = true
+  void hoverVideo.value?.play().catch(() => {})
+}
 const pauseHover = () => hoverVideo.value?.pause()
 
 const { data: github } = useGithubStats()
@@ -157,7 +172,7 @@ const categoryColor = computed(
     .is-bl { transform: translate(-3px, 3px); }
     .is-br { transform: translate(3px, 3px); }
 
-    .thumb-hover {
+    .thumb-hover:not(.is-loading) {
       opacity: 1;
     }
 
@@ -189,10 +204,8 @@ const categoryColor = computed(
     height: 100%;
     object-fit: cover;
     object-position: top center;
-
-    &.is-loading {
-      opacity: 0;
-    }
+    // no alt text on top of the skeleton while it loads
+    color: transparent;
   }
 
   .thumb-hover {
