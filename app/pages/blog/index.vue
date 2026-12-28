@@ -112,8 +112,10 @@ const copyFeed = () => copy(`${SITE_URL}/rss.xml`)
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .blog-container {
-  max-width: 44rem;
+  @include page-width(44rem);
 }
 
 // subtle "subscribe via RSS" affordance

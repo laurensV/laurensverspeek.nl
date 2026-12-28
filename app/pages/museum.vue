@@ -62,8 +62,10 @@ useSeo({
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .museum-container {
-  max-width: 60rem;
+  @include page-width(60rem);
 }
 
 .museum-intro {

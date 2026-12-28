@@ -95,8 +95,10 @@ onUnmounted(() => clearInterval(clock))
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .contact-container {
-  max-width: 44rem;
+  @include page-width(44rem);
 }
 
 .contact-alt {

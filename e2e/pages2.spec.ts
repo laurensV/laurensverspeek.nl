@@ -523,3 +523,28 @@ test('the keyboard reference lists shortcuts and offers a print button', async (
   // the og:image is the rasterized PNG, not an SVG
   await expect(page.locator('head meta[property="og:image"]')).toHaveAttribute('content', /og\/page-keyboard\.png/)
 })
+
+test('text pages keep to a readable column on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  for (const [path, width] of [['/blog', 704], ['/contact', 704], ['/keys', 704], ['/cv', 832], ['/museum', 960]] as const) {
+    await page.goto(path)
+    const box = await page.locator('.section > .container').first().boundingBox()
+    expect(box?.width, path).toBeLessThanOrEqual(width)
+  }
+})
+
+test('the typed role never pushes the hero around', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  const role = page.locator('.hero-role')
+  const fits = await role.evaluate((el) => {
+    // the longest one, without waiting for the animation to get there
+    const probe = el.cloneNode() as HTMLElement
+    probe.textContent = '> head of development @ Nosana'
+    el.after(probe)
+    const oneLine = probe.scrollWidth <= probe.clientWidth
+    probe.remove()
+    return oneLine
+  })
+  expect(fits).toBe(true)
+})

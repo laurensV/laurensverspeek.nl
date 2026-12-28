@@ -90,8 +90,10 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .stats-container {
-  max-width: 44rem;
+  @include page-width(44rem);
 }
 
 .stats-off,

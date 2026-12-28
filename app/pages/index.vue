@@ -36,6 +36,8 @@
             <div class="column is-4 is-offset-1 is-hidden-mobile">
               <ClientOnly>
                 <HeroLife class="hero-scene-slot" />
+                <!-- same size as the scene, so nothing moves when it arrives -->
+                <template #fallback><div class="hero-scene-slot hero-scene-placeholder" /></template>
               </ClientOnly>
               <HeroTerminal />
             </div>
@@ -121,8 +123,17 @@ const { text: role } = useTypewriter(profile.roles)
   letter-spacing: -0.02em;
 }
 
+// the longest role has to fit on one line: the text types and erases itself all
+// the time, and a second line moves everything below it. 20em is the width of
+// its 29 characters plus prompt and cursor, at 0.6em each.
+.hero-intro {
+  container-type: inline-size;
+}
+
 .hero-role {
   min-height: 2.2rem;
+  font-size: min(1.5rem, calc(100cqi / 20));
+  white-space: nowrap;
 }
 
 .hero-bio {
@@ -136,6 +147,10 @@ const { text: role } = useTypewriter(profile.roles)
 
 // Float the constellation above the terminal card, fading at its edges so it
 // reads as untethered rather than a hard-edged panel.
+.hero-scene-placeholder {
+  height: 22rem;
+}
+
 .hero-scene-slot {
   margin-top: -1.5rem;
   margin-bottom: -1rem;

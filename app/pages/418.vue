@@ -92,8 +92,10 @@ useEventListener('pointerup', () => (dragging.value = false))
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .teapot-container {
-  max-width: 46rem;
+  @include page-width(46rem);
 }
 
 .teapot {

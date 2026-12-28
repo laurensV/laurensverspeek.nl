@@ -81,8 +81,10 @@ useSeo({
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .keys-container {
-  max-width: 44rem;
+  @include page-width(44rem);
 }
 
 .key-card {

@@ -178,8 +178,10 @@ useJsonLd({
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .project-detail {
-  max-width: 64rem;
+  @include page-width(64rem);
 }
 
 .detail-thumb {

@@ -87,8 +87,10 @@ const diffBlocks = (commit: GitCommit): ('add' | 'del' | 'idle')[] => {
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .changelog-container {
-  max-width: 44rem;
+  @include page-width(44rem);
 }
 
 // keep the commit-count badge intact — Bulma's .title word-break would otherwise

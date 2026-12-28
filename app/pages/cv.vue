@@ -107,8 +107,10 @@ useEventListener('afterprint', () => {
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/mixins' as *;
+
 .cv-container {
-  max-width: 52rem;
+  @include page-width(52rem);
 }
 
 .cv-sheet {

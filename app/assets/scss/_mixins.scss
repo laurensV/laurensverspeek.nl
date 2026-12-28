@@ -32,3 +32,12 @@
     }
   }
 }
+
+// A page narrower than Bulma's container. The container sets its width per
+// breakpoint through up to three :not()s, which outranks a single scoped class,
+// so a plain max-width is ignored from 1216px up.
+@mixin page-width($width) {
+  &.container.container.container {
+    max-width: $width;
+  }
+}
