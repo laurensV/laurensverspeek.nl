@@ -680,13 +680,15 @@ useDesktopShortcuts({
   gap: 0.5rem;
   max-width: 18rem;
 
-  // on a phone the front app is maximized, so a bottom-anchored toast lands
-  // squarely on its bottom control strip (Chat's compose field, the whiteboard
-  // tools). Move it near the top — but BELOW the ~45px titlebar, whose window
-  // buttons (–/□/×) a top-flush toast would otherwise cover.
+  // on a phone the front app is maximized: anywhere over the app covers what
+  // somebody is reading or typing. Only the window's title is free, so a toast
+  // goes there, as high as the title bar and short of its three buttons.
+  // Touches go through, to what is underneath.
   @media (pointer: coarse) {
-    inset: 3rem 1rem auto; // clears the titlebar / left+right / bottom:auto
-    max-width: none;
+    inset: 0 8.5rem auto 0;
+    gap: 0;
+    max-width: 22rem;
+    pointer-events: none;
   }
 }
 
@@ -699,6 +701,26 @@ useDesktopShortcuts({
   background-color: hsla(var(--lv-scheme-hs), 10%, 0.98);
   box-shadow: 0 10px 26px hsla(var(--lv-scheme-hs), 2%, 0.5);
   animation: lvos-toast-in 0.25s ease;
+
+  @media (pointer: coarse) {
+    align-items: center;
+    height: 2.8rem;
+    padding: 0 0.6rem;
+    border-width: 0 1px 1px 0;
+    border-radius: 0 0 var(--bulma-radius) 0;
+    line-height: 1.25;
+
+    div {
+      min-width: 0;
+    }
+
+    .lvos-toast-title,
+    .lvos-toast-body {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 
   .lvos-toast-icon {
     font-size: 1.1rem;

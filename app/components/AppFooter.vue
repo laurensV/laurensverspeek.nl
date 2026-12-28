@@ -16,8 +16,8 @@
       </div>
       <p class="mb-1">&copy; {{ new Date().getFullYear() }} <b>{{ profile.domain }}</b></p>
       <p class="is-family-code is-size-7 has-text-weight-normal terminal-hint">
-        press <kbd>~</kbd> or
-        <button type="button" class="is-family-code footer-action" @click="open">click here</button> for terminal mode
+        <span class="for-keys">press <kbd>~</kbd> or </span>
+        <button type="button" class="is-family-code footer-action" @click="open"><span class="for-keys">click here</span><span class="for-touch">tap here</span></button> for terminal mode
         · <button type="button" class="is-family-code footer-action" @click="bootDesktop">boot lvOS</button>
       </p>
       <p class="is-family-code is-size-7 build-stamp">

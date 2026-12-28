@@ -486,19 +486,17 @@ defineExpose({ focusInput })
     overflow-x: auto;
 
     button {
-      flex: 1;
-      min-width: 2.6rem;
-      padding: 0.5rem 0.6rem;
+      // as wide as its label asks for, sharing out what is left: equal widths cut
+      // 'tab', 'esc' and '⊞ split' down to one letter
+      flex: 1 0 auto;
+      min-width: 2.2rem;
+      padding: 0.5rem 0.3rem;
       border: 1px solid hsla(var(--lv-primary-hsl), 0.3);
       border-radius: var(--bulma-radius);
       background-color: hsla(var(--lv-primary-hsl), 0.08);
       color: hsl(var(--lv-scheme-hs), 85%);
       font: inherit;
       font-size: 0.8rem;
-      // wide labels ('⊞ split', 'space') painted past the rounded border when
-      // the flexed width came up short — clip inside the pill instead
-      overflow: hidden;
-      text-overflow: ellipsis;
       white-space: nowrap;
 
       &:active {
@@ -514,7 +512,7 @@ defineExpose({ focusInput })
 
       button {
         min-width: 0;
-        padding: 0.5rem 0.35rem;
+        padding: 0.5rem 0.2rem;
         font-size: 0.72rem;
       }
     }

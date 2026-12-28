@@ -49,7 +49,7 @@
       </button>
 
       <p class="is-family-code is-size-7 has-text-grey mt-5">
-        // press <kbd>~</kbd> and try <code>git show {{ commits?.[0]?.hash }}</code> for the full diffstat
+        // <span class="for-keys">press <kbd>~</kbd></span><span class="for-touch">open the terminal</span> and try <code>git show {{ commits?.[0]?.hash }}</code> for the full diffstat
       </p>
     </div>
   </section>

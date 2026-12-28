@@ -63,7 +63,7 @@
           <button class="mobile-search" @click="openPalette">
             <AppIcon name="search" :size="16" />
             <span>search everything…</span>
-            <span class="mobile-search-kbd">⌘K</span>
+            <span class="mobile-search-kbd for-keys">⌘K</span>
           </button>
           <NuxtLink
             v-for="(item, i) in navItems"

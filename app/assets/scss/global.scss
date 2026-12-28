@@ -47,6 +47,26 @@ h4,
   text-wrap: pretty;
 }
 
+// Bulma glues a subtitle to its title: give the two some air
+.title + .subtitle {
+  margin-top: 0.65rem;
+}
+
+// Hints that only make sense with a keyboard, and what a touch screen gets instead
+.for-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .for-keys {
+    display: none;
+  }
+
+  .for-touch {
+    display: inline;
+  }
+}
+
 // on the lvOS route the desktop fills the viewport as a fixed overlay — lock
 // scrolling so no dead scrollbar appears behind it
 html.is-lvos,

@@ -126,7 +126,8 @@ const onKey = (event: KeyboardEvent) => {
   // desktop tile so they don't overflow a 320px screen
   @media (pointer: coarse) {
     width: 4.6rem;
-    padding: 0.5rem 0.15rem;
+    padding: 0.5rem 0.1rem;
+    font-size: 0.66rem; // ten letters on one line: playground, calculator
   }
 
   // the label always reserves two lines' height so a two-line name ('time
@@ -138,7 +139,7 @@ const onKey = (event: KeyboardEvent) => {
     min-height: 2.2em;
     line-height: 1.1;
     text-align: center;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .lvos-icon-glyph {

@@ -641,3 +641,17 @@ test('DEL during POST enters a BIOS setup wired to real settings', async ({ page
   await page.keyboard.press('F10')
   await page.locator('.lvos').waitFor({ timeout: 16000 })
 })
+
+test('on a phone a notice stays on the title bar and off the window buttons', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await page.goto('/desktop')
+  const toast = page.locator('.lvos-toast').first()
+  await expect(toast).toBeVisible({ timeout: 16000 })
+  const box = (await toast.boundingBox())!
+  const title = (await page.locator('.lvos-window-titlebar').first().boundingBox())!
+  const minimize = (await page.locator('.lvos-window button').first().boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(title.y + title.height + 2)
+  expect(box.x + box.width).toBeLessThanOrEqual(minimize.x)
+  await context.close()
+})

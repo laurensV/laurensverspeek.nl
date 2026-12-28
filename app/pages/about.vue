@@ -20,7 +20,7 @@
             <p>
               When I'm not building products, I'm probably experimenting with a side project —
               like a website that <a href="https://laurensv.github.io/self-coding-website/" target="_blank" rel="noopener">codes itself</a>,
-              or the terminal hiding behind the <kbd>~</kbd> key on this very page.
+              or the terminal hiding <span class="for-keys">behind the <kbd>~</kbd> key</span> on this very page.
             </p>
           </div>
 

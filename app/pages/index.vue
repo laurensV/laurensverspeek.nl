@@ -30,7 +30,8 @@
                 </CmdButton>
               </div>
               <p class="is-family-code is-size-7 hero-hint">
-                // psst — try <kbd>~</kbd> for the terminal, <kbd>ctrl</kbd>+<kbd>k</kbd> for the palette
+                <span class="for-keys">// psst — try <kbd>~</kbd> for the terminal, <kbd>ctrl</kbd>+<kbd>k</kbd> for the palette</span>
+                <span class="for-touch">// psst — there is <NuxtLink to="/desktop" class="hero-hint-link">a whole desktop</NuxtLink> hiding in here too</span>
               </p>
             </div>
             <div class="column is-4 is-offset-1 is-hidden-mobile">
@@ -68,7 +69,7 @@
           <ProjectsGrid :projects="featuredProjects" />
         </RevealBlock>
         <div class="has-text-centered mt-4 is-hidden-tablet">
-          <CmdButton to="/projects" variant="primary">cd projects/</CmdButton>
+          <CmdButton to="/projects" variant="primary">all projects</CmdButton>
         </div>
       </div>
     </section>
@@ -143,6 +144,16 @@ const { text: role } = useTypewriter(profile.roles)
 
 .hero-hint {
   color: var(--bulma-text-weak);
+
+  .hero-hint-link {
+    // room for a thumb, without moving the line
+    display: inline-block;
+    padding-block: 0.6rem;
+    margin-block: -0.6rem;
+    color: var(--bulma-primary-on-scheme);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 // Float the constellation above the terminal card, fading at its edges so it
