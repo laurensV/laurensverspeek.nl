@@ -1,5 +1,7 @@
-// Bulma v1 — configured via module system (fonts are loaded in nuxt.config.ts head)
-@use "bulma/sass" with (
+// Bulma v1 — configured via the module system, and only the parts this site uses:
+// all of it is 650 KB, most of that colour helpers in every shade. Using a Bulma
+// class from another part? Add its module here (they are in bulma/sass).
+@use "bulma/sass/utilities" with (
   // NB: parenthesise the font stacks — a quoted STRING ('"Inter", …') emits as
   // one invalid quoted family name and silently falls back to a proportional
   // font (is-family-code applies it with !important, so even <pre> loses its
@@ -11,6 +13,54 @@
   $radius: 0.5rem,
   $radius-large: 0.75rem
 );
+@use "bulma/sass/themes/light";
+@use "bulma/sass/themes/dark";
+@use "bulma/sass/themes/setup";
+@use "bulma/sass/base";
+@use "bulma/sass/elements/box";
+@use "bulma/sass/elements/content";
+@use "bulma/sass/elements/notification";
+@use "bulma/sass/elements/tag";
+@use "bulma/sass/elements/title";
+@use "bulma/sass/grid/columns";
+@use "bulma/sass/layout";
+@use "bulma/sass/base/skeleton";
+@use "bulma/sass/helpers/flexbox";
+@use "bulma/sass/helpers/spacing";
+@use "bulma/sass/helpers/typography";
+@use "bulma/sass/helpers/visibility";
+
+// Bulma's own themes/_index writes the light colours out three times (60 KB each).
+// The theme only ever sits on <html> (@nuxtjs/color-mode), so once will do; the
+// media query is for visitors without scripts, who never get a data-theme.
+:root {
+  @include light.light-theme;
+  @include setup.setup-theme;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include dark.dark-theme;
+  }
+}
+
+:root[data-theme="dark"] {
+  @include dark.dark-theme;
+}
+
+// from Bulma's navbar part, the only rule of it that this site needs
+.hero.is-fullheight-with-navbar {
+  min-height: calc(100vh - 3.25rem);
+}
+
+// the only colour helpers in use, out of Bulma's few hundred
+.has-text-grey {
+  color: #69748c !important;
+}
+
+.has-text-primary-on-scheme {
+  color: hsl(var(--bulma-primary-h), var(--bulma-primary-s), var(--bulma-primary-on-scheme-l)) !important;
+}
 
 // Design tokens: raw HSL components of the theme colors, so tints and glows
 // can be written as hsla(var(--lv-primary-hsl), 0.x) instead of repeating the

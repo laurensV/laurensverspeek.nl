@@ -35,7 +35,7 @@ Pages and components render from central data modules; edit these rather than ha
 
 **lvOS desktop**: `WebDesktop.vue` (window manager: draggable windows, taskbar, icons) with individual apps in `app/components/desktop/`. Activated by the `desktop`/`startx` terminal command via the `fx-desktop` flag.
 
-**Theming**: Bulma v1 configured through `@use "bulma/sass" with (...)` in `app/assets/scss/global.scss` (primary color `#ffba00`, Inter + JetBrains Mono). Dark/light mode uses `@nuxtjs/color-mode` with `dataValue: 'theme'` — Bulma v1 themes key off the `data-theme` attribute on `<html>`. Style with Bulma CSS variables (`var(--bulma-*)`) so both themes work.
+**Theming**: Bulma v1 configured in `app/assets/scss/global.scss` (primary color `#ffba00`, Inter + JetBrains Mono from `public/fonts`). Only the Bulma parts in use are loaded: a class from another part needs its `@use` there. Dark/light mode uses `@nuxtjs/color-mode` with `dataValue: 'theme'` — Bulma v1 themes key off the `data-theme` attribute on `<html>`. Style with Bulma CSS variables (`var(--bulma-*)`) so both themes work.
 
 **Server routes**: `server/routes/rss.xml.ts` and `sitemap.xml.ts` are prerendered at generate time (listed in `nitro.prerender.routes`) — they only run at build, not at runtime.
 
