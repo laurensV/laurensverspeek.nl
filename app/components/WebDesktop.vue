@@ -109,7 +109,7 @@
           @edit="openVim"
         />
         <LazyDesktopBlog v-else-if="win.id === 'blog'" v-model:open-path="blogOpenPath" />
-        <LazyDesktopVim v-else-if="win.id === 'vim'" :open-path="vimOpenPath" @close="closeWindow('vim')" />
+        <LazyDesktopVim v-else-if="win.id === 'vim'" :open-path="vimOpenPath" @close="closeWindow('vim')" @kept="vimKept" />
         <LazyDesktopTaskManager v-else-if="win.id === 'taskmgr'" />
         <LazyDesktopRss v-else-if="win.id === 'rss'" @post="openBlogPost" />
         <LazyDesktopMail v-else-if="win.id === 'mail'" @post="openBlogPost" />
@@ -432,6 +432,7 @@ const openVim = (path: string) => {
   vimOpenPath.value = path
   openWindow('vim')
 }
+const vimKept = (path: string) => notify('✎', 'Unsaved text kept', `open ~/${path} in vim again to go on`)
 // the title says which file is open
 watch([vimOpenPath, () => windows.value.length], () => {
   const win = windows.value.find((w) => w.id === 'vim')

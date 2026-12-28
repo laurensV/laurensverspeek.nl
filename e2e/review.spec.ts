@@ -265,6 +265,37 @@ test('vim keeps what was typed when another file is opened', async ({ page }) =>
   await expect(buffer).toHaveValue(typed)
 })
 
+test('vim keeps unsaved text when its window is closed, and :q! throws it away', async ({ page }) => {
+  await bootWith(page, ['echo saved > notes.txt'])
+  const buffer = page.locator('.vim-buffer')
+  const kept = page.locator('.lvos-toast', { hasText: 'Unsaved text kept' })
+  await icon(page, 'vim').click()
+  await expect(buffer).toHaveValue('saved')
+  // nothing typed: nothing to say
+  await page.locator('[data-win="vim"]').getByRole('button', { name: /^Close/ }).click()
+  await expect(buffer).toHaveCount(0)
+  await expect(kept).toHaveCount(0)
+
+  await icon(page, 'vim').click()
+  await buffer.focus()
+  await page.keyboard.press('i')
+  await page.keyboard.type('unsaved ')
+  const typed = await buffer.inputValue()
+  await page.locator('[data-win="vim"]').getByRole('button', { name: /^Close/ }).click()
+  await expect(buffer).toHaveCount(0)
+  await expect(kept).toContainText('notes.txt')
+
+  await icon(page, 'vim').click()
+  await expect(buffer).toHaveValue(typed)
+  await expect(page.locator('.vim-hint')).toContainText('unsaved changes')
+  await buffer.focus()
+  await page.keyboard.type(':q!')
+  await page.keyboard.press('Enter')
+  await expect(buffer).toHaveCount(0)
+  await icon(page, 'vim').click()
+  await expect(buffer).toHaveValue('saved')
+})
+
 test.describe('without a service worker', () => {
   // it would answer in place of the route below
   test.use({ serviceWorkers: 'block' })

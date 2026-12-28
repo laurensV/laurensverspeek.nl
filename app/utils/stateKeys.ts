@@ -73,6 +73,8 @@ export const STATE_KEYS = {
   lvosSaver: 'lvos-saver',
   // an app id the terminal `desktop <app>` command wants opened once lvOS mounts
   lvosPendingApp: 'lvos-pending-app',
+  // text typed in the vim window and not written yet, per file
+  lvosVimUnsaved: 'lvos-vim-unsaved',
   // recent clipboard copies, for the lvOS Clipboard app
   clipboardHistory: 'clipboard-history',
   // time machine: the loaded deploy manifest + the active travel target

@@ -35,7 +35,11 @@ import { storageGet, storageRemove } from '~/utils/safeStorage'
 import { writeFileAt } from '~/utils/terminal/filesystem'
 
 const props = defineProps<{ openPath?: string | null }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{
+  close: []
+  /** the window went away with unsaved text, which is kept for the next time */
+  kept: [path: string]
+}>()
 
 const LEGACY_KEY = 'lvos-vim-buffer'
 const { files } = useTerminal()
@@ -66,21 +70,21 @@ const bufferRef = ref<HTMLTextAreaElement>()
 const dirty = computed(() => buffer.value !== savedBuffer.value)
 
 // what was typed and not written yet, per file: opening another one from the
-// Files app must not throw it away
-const unsaved = new Map<string, string>()
+// Files app, or closing the window, must not throw it away
+const unsaved = useState(STATE_KEYS.lvosVimUnsaved, () => new Map<string, string>())
 
 const loadFile = () => {
   const fallback = path.value === 'notes.txt' ? DEFAULT_BUFFER : ''
   const saved = files.value[path.value]?.content
   savedBuffer.value = saved ?? fallback
-  buffer.value = unsaved.get(path.value) ?? savedBuffer.value
-  unsaved.delete(path.value)
+  buffer.value = unsaved.value.get(path.value) ?? savedBuffer.value
+  unsaved.value.delete(path.value)
   mode.value = 'normal'
 }
 
 // switching files through the Files app reloads the buffer
 watch(path, (_, previous) => {
-  if (dirty.value) unsaved.set(previous, buffer.value)
+  if (dirty.value) unsaved.value.set(previous, buffer.value)
   loadFile()
   hint.value = `"~/${path.value}" opened${dirty.value ? ', with your unsaved changes' : ''}`
 })
@@ -96,7 +100,16 @@ onMounted(() => {
     storageRemove(LEGACY_KEY)
   }
   loadFile()
+  if (dirty.value) hint.value = `"~/${path.value}" opened, with your unsaved changes`
   bufferRef.value?.focus()
+})
+
+// :q refuses to leave unsaved text behind, but the × on the window, its menu
+// and the task manager do not ask
+onBeforeUnmount(() => {
+  if (!dirty.value) return
+  unsaved.value.set(path.value, buffer.value)
+  emit('kept', path.value)
 })
 
 /** Returns whether the file was written. */
