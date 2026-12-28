@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { edgeZone as computeZone, zoneRect as computeRect, keySnapTarget, tileLayout, type ArrowKey, type SnapZone } from '~/utils/snapZones'
-import { nextInCycle, resizeRect, clampDragPosition, spawnPosition } from '~/utils/windowOrder'
+import { nextInCycle, topWindow, resizeRect, clampDragPosition, spawnPosition } from '~/utils/windowOrder'
 
 // lvOS window manager: state + drag/resize/snap/maximize logic, extracted
 // from WebDesktop.vue so the desktop shell only concerns itself with apps.
@@ -79,7 +79,7 @@ export function useWindowManager(titles: Record<string, string> = {}) {
     windows.value = windows.value.filter((w) => w.id !== id)
     // focus the next-highest window, so keyboard actions (snap, Alt+Tab) don't
     // operate off the just-closed one
-    const top = [...windows.value].filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0]
+    const top = topWindow(windows.value)
     if (top) focusWindow(top)
   }
 

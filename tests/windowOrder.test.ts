@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { nextInCycle, resizeRect, clampDragPosition, spawnPosition } from '../app/utils/windowOrder'
+import { nextInCycle, topWindow, resizeRect, clampDragPosition, spawnPosition } from '../app/utils/windowOrder'
 
 const win = (id: string, z: number, minimized = false) => ({ id, z, minimized })
+
+describe('topWindow', () => {
+  it('is the highest window that is not minimized', () => {
+    expect(topWindow([win('a', 1), win('b', 3), win('c', 2)])!.id).toBe('b')
+    expect(topWindow([win('a', 1), win('b', 3, true), win('c', 2)])!.id).toBe('c')
+  })
+
+  it('is undefined when nothing is open', () => {
+    expect(topWindow([win('a', 1, true)])).toBeUndefined()
+    expect(topWindow([])).toBeUndefined()
+  })
+})
 
 describe('nextInCycle', () => {
   const stack = [win('a', 1), win('b', 3), win('c', 2)]

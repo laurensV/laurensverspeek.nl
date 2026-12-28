@@ -156,7 +156,7 @@
         @lock="lock"
         @shutdown="shutdown"
         @reboot="reboot"
-        @minimize="toggleMinimize"
+        @task="taskClick"
         @peek="peekedId = $event"
         @read="markRead"
         @clear="clearHistory"
@@ -177,6 +177,7 @@
 <script setup lang="ts">
 import { useIdle } from '@vueuse/core'
 import type { DesktopWindow } from '~/composables/useWindowManager'
+import { topWindow } from '~/utils/windowOrder'
 import { DESKTOP_APPS, WINDOW_TITLES, isWideWindow } from '~/utils/desktopApps'
 import { dirEntries } from '~/utils/terminal/filesystem'
 import { storageDegraded } from '~/utils/terminal/storageHealth'
@@ -267,6 +268,13 @@ const toggleMinimize = (win: DesktopWindow) => {
     }
   }
   wmToggleMinimize(win)
+}
+
+// a taskbar button brings its window to the front, and minimizes it only when
+// it is there already
+const taskClick = (win: DesktopWindow) => {
+  if (win.minimized || topWindow(windows.value)?.id === win.id) toggleMinimize(win)
+  else focusWindow(win)
 }
 
 const startOpen = ref(false)
@@ -413,11 +421,7 @@ const openTerminal = () => {
 }
 
 // the terminal window owns the keyboard only when it's the top, non-minimized window
-const terminalActive = computed(() => {
-  const term = windows.value.find((w) => w.id === 'terminal' && !w.minimized)
-  if (!term) return false
-  return windows.value.every((w) => w.minimized || w.z <= term.z)
-})
+const terminalActive = computed(() => topWindow(windows.value)?.id === 'terminal')
 
 // which post the blog reader should show (set by the file explorer)
 const blogOpenPath = ref<string | null>(null)

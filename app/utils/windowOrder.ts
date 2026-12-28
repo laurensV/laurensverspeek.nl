@@ -8,6 +8,15 @@ export interface WindowLike {
 }
 
 /**
+ * The window in front: the one used last, which has the keyboard. Minimized
+ * windows don't count, and a pin only lifts a window on screen, so it doesn't
+ * count either. Undefined when nothing is open.
+ */
+export function topWindow<T extends WindowLike>(windows: T[]): T | undefined {
+  return windows.filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0]
+}
+
+/**
  * Alt+Tab order: with the stack sorted by z, moving `dir` (+1 back / -1
  * forward) from the top window, wrapping around. Minimized windows don't
  * take part. Returns null when nothing is open.

@@ -31,7 +31,7 @@
           class="lvos-task"
           :class="{ 'is-minimized': win.minimized }"
           :data-win="win.id"
-          @click="emit('minimize', win)"
+          @click="emit('task', win)"
         >
           {{ win.title }}
         </button>
@@ -155,7 +155,7 @@ const emit = defineEmits<{
   lock: []
   shutdown: []
   reboot: []
-  minimize: [win: DesktopWindow]
+  task: [win: DesktopWindow]
   peek: [id: string | null]
   read: []
   clear: []

@@ -176,6 +176,30 @@ test('taskbar toggles the calendar and minimises a window', async ({ page }) => 
   await expect(page.locator('.lvos-window.is-minimized')).toHaveCount(0)
 })
 
+test('a taskbar click brings a window to the front before it minimises it', async ({ page }) => {
+  await bootDesktop(page)
+  // settings opens in front of the readme
+  await page.locator('.lvos-start').click()
+  await page.locator('.lvos-start-menu button', { hasText: 'settings' }).click()
+  const readme = page.locator('.lvos-window[data-win="readme"]')
+  const settings = page.locator('.lvos-window[data-win="settings"]')
+  const z = (win: typeof readme) => win.evaluate((el) => Number(getComputedStyle(el).zIndex))
+  await expect(settings).toBeVisible()
+  expect(await z(settings)).toBeGreaterThan(await z(readme))
+
+  const task = page.locator('.lvos-task[data-win="readme"]')
+  await task.click()
+  await expect.poll(async () => await z(readme) > await z(settings)).toBe(true)
+  await expect(page.locator('.lvos-window.is-minimized')).toHaveCount(0)
+  // in front now, so the next click minimises it and one more brings it back
+  await task.click()
+  await expect(readme).toHaveClass(/is-minimized/)
+  await expect(settings).not.toHaveClass(/is-minimized/)
+  await task.click()
+  await expect(readme).not.toHaveClass(/is-minimized/)
+  expect(await z(readme)).toBeGreaterThan(await z(settings))
+})
+
 test('start menu opens an app and switches wallpaper', async ({ page }) => {
   await bootDesktop(page)
   await page.locator('.lvos-start').click()

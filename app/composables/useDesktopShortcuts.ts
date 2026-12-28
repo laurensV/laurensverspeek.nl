@@ -2,6 +2,7 @@ import { useEventListener } from '@vueuse/core'
 import type { Ref } from 'vue'
 import type { DesktopWindow } from '~/composables/useWindowManager'
 import type { ArrowKey } from '~/utils/snapZones'
+import { topWindow } from '~/utils/windowOrder'
 
 // The lvOS keyboard: ?, ~, Alt+R, Alt+Tab, Ctrl+Alt+arrows and the layered
 // Escape behavior, extracted from WebDesktop. Everything pauses while the
@@ -56,7 +57,7 @@ export function useDesktopShortcuts(deps: {
   useEventListener('keydown', (event: KeyboardEvent) => {
     if (deps.locked.value || !event.ctrlKey || !event.altKey) return
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
-    const top = [...deps.windows.value].filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0]
+    const top = topWindow(deps.windows.value)
     if (!top) return
     event.preventDefault()
     deps.keySnap(top, event.key as ArrowKey)
