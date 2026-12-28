@@ -32,13 +32,12 @@
 
       <template v-else>
         <p class="line success">✓ opening your mail client...</p>
-        <p class="line muted">nothing happened? mail me directly:</p>
-        <p class="line">
-          <a :href="`mailto:${profile.email}`">{{ profile.email }}</a>
-          <button class="copy-button" @click.stop="copyEmail">
-            {{ copied ? '[copied!]' : '[copy]' }}
-          </button>
+        <p class="line muted">no mail app opened? your message is still here:</p>
+        <p class="line wizard-ways">
+          <button class="confirm-button" @click.stop="copyMessage">{{ copied ? '[copied!]' : '[copy message]' }}</button>
+          <a class="confirm-button" :href="ways.gmail" target="_blank" rel="noopener" @click.stop>[open in Gmail]</a>
         </p>
+        <p class="line muted">send it to {{ profile.email }}</p>
         <p class="line muted mt-2">
           <button type="button" class="wizard-again" @click="reset">$ ./contact.sh --again</button>
         </p>
@@ -65,6 +64,7 @@
 import { useMounted } from '@vueuse/core'
 import { profile } from '~/data/profile'
 import { writeClipboard } from '~/utils/clipboard'
+import { contactMessage } from '~/utils/contactMessage'
 
 const { name } = useIdentity()
 // the prerendered page doesn't know this visitor's name yet
@@ -138,14 +138,12 @@ const submit = () => {
   focusInput()
 }
 
+const ways = computed(() => contactMessage(profile.email, answers))
+
 const sendMail = () => {
-  const name = answers.name || 'anonymous visitor'
-  const signature = answers.email ? `\n\n— ${name} (${answers.email})` : `\n\n— ${name}`
-  const subject = encodeURIComponent(`Hello from ${name}`)
-  const body = encodeURIComponent(`${answers.message}${signature}`)
   phase.value = 'done'
   scrollDown()
-  window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`
+  window.location.href = ways.value.mailto
 }
 
 const reset = () => {
@@ -160,8 +158,8 @@ const reset = () => {
   void nextTick(focusInput)
 }
 
-const copyEmail = async () => {
-  if (!await writeClipboard(profile.email)) return
+const copyMessage = async () => {
+  if (!await writeClipboard(ways.value.text)) return
   copied.value = true
   setTimeout(() => (copied.value = false), 2000)
 }
@@ -265,7 +263,6 @@ onMounted(focusInput)
     color: var(--bulma-success);
   }
 
-  a,
   .wizard-again {
     padding: 0;
     border: none;
@@ -311,16 +308,9 @@ onMounted(focusInput)
   }
 }
 
-.copy-button {
-  margin-left: 0.75rem;
-  border: none;
-  background: none;
-  font: inherit;
-  color: var(--bulma-primary);
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
+// real touch targets: this is where somebody ends up when the mail app didn't open
+.wizard-ways .confirm-button {
+  display: inline-block;
+  padding-block: 0.4rem;
 }
 </style>
