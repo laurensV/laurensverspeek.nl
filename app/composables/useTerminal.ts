@@ -331,8 +331,8 @@ export function useTerminal() {
 
     // the posts start loading when the terminal opens, so the first command can
     // be ahead of them
-    const readsPosts = command.usesFiles
-      && touchesPosts(ctx.fsCwd.value, args, { below: command.usesFiles === 'below', isGlob: ctx.isGlob })
+    const readsPosts = command.usesFiles === 'any' || (command.usesFiles
+      && touchesPosts(ctx.fsCwd.value, args, { below: command.usesFiles === 'below', isGlob: ctx.isGlob }))
     if (readsPosts || (redirectFile && touchesPosts(ctx.fsCwd.value, [redirectFile]))) {
       const done = spin('reading ~/blog ...')
       await seedBlogPosts(ctx.files, ctx.fetchPosts)

@@ -84,6 +84,17 @@ export function parseCommandLine(input: string): ParsedCommandLine {
   return { name, args, pipeStages }
 }
 
+/** What grep looks for: a case-insensitive regex, or the literal text when the
+ * pattern isn't a valid one. */
+export function grepMatcher(pattern: string): (text: string) => boolean {
+  try {
+    const re = new RegExp(pattern, 'i')
+    return (text) => re.test(text)
+  } catch {
+    return (text) => text.toLowerCase().includes(pattern.toLowerCase())
+  }
+}
+
 /**
  * Apply one pipe stage (grep/head/tail/wc/sort/uniq) to captured lines. Returns the new
  * line list, or an error string for an unknown/invalid stage. `createLine`
@@ -104,13 +115,7 @@ export function applyFilter<T extends { text: string, html?: boolean }>(
       const countOnly = flags.includes('c')
       const pattern = rest.filter((token) => !token.startsWith('-')).join(' ')
       if (!pattern) return { error: 'grep: missing pattern' }
-      let matches: (text: string) => boolean
-      try {
-        const re = new RegExp(pattern, 'i')
-        matches = (text) => re.test(text)
-      } catch {
-        matches = (text) => text.toLowerCase().includes(pattern.toLowerCase())
-      }
+      const matches = grepMatcher(pattern)
       const kept: { line: T, n: number }[] = []
       input.forEach((line, i) => {
         if (matches(lineText(line)) !== invert) kept.push({ line, n: i + 1 })

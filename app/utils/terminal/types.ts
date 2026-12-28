@@ -29,8 +29,9 @@ export interface TerminalCommand {
   /** Every argument completes from argCandidates, not only the first */
   completesEveryArg?: boolean
   /** Its arguments are paths in the home filesystem ('below': and it looks at
-   * everything under them), so it waits for the blog posts if it needs them */
-  usesFiles?: 'named' | 'below'
+   * everything under them), so it waits for the blog posts if it needs them.
+   * 'any': its arguments don't tell where it looks, so it always waits */
+  usesFiles?: 'named' | 'below' | 'any'
   /** Async commands return their promise so pipes can wait for the output */
   exec: (args: string[]) => void | Promise<void>
 }

@@ -117,7 +117,7 @@ export const isGlob = (arg: string) => arg.includes('*')
 /** Match one path segment against a pattern, `*` being any run of characters.
  * Greedy left to right rather than a regex, which backtracks for ages on a
  * pattern like `*a*a*a*a*b`. */
-const matchesSegment = (name: string, pattern: string): boolean => {
+export const matchesSegment = (name: string, pattern: string): boolean => {
   const [head = '', ...parts] = pattern.split('*')
   const tail = parts.pop()
   if (tail === undefined) return name === head

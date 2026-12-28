@@ -172,3 +172,28 @@ test.describe('hero card', () => {
     await expect(page.locator('#terminal-input')).toHaveValue('neofetch')
   })
 })
+
+test('grep, find and head read files without a pipe in front', async ({ page }) => {
+  await run(page, 'grep -l "interactive rebase" blog')
+  await expect.poll(() => lastLines(page, 1)).toEqual(['blog/git-merge-vs-rebase.md'])
+  await run(page, 'find blog -name "git*"')
+  await expect.poll(() => lastLines(page, 1)).toEqual(['blog/git-merge-vs-rebase.md'])
+  await run(page, 'echo two > n.txt && echo one >> n.txt && sort n.txt')
+  await expect.poll(() => lastLines(page, 2)).toEqual(['one', 'two'])
+  await run(page, 'head -n 1 n.txt')
+  await expect.poll(() => lastLines(page, 1)).toEqual(['two'])
+  await run(page, 'wc n.txt nope.txt')
+  await expect.poll(() => lastLines(page, 2)).toEqual(['2 n.txt', 'wc: nope.txt: No such file or directory'])
+  await run(page, 'grep zzzz n.txt | wc')
+  await expect.poll(() => lastLines(page, 1)).toEqual(['0'])
+})
+
+test('the first things a developer tries have an answer', async ({ page }) => {
+  await run(page, 'skills | grep Frontend')
+  await expect.poll(() => lastLines(page, 1)).toEqual([expect.stringContaining('Vue')])
+  await run(page, 'docker ps')
+  await expect(output(page)).toContainText('nosana')
+  for (const command of ['hire', 'npm install', 'python']) await run(page, command)
+  await expect(output(page)).toContainText('read my CV')
+  await expect(output(page)).not.toContainText('command not found')
+})
