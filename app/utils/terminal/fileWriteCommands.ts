@@ -143,6 +143,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       usage: 'chmod <mode> <file>',
       description: 'Change file permissions (in spirit)',
       completesEveryArg: true,
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: (args) => {
         const [mode, name] = args
@@ -158,6 +159,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'files',
       usage: 'touch <name…>',
       description: 'Create empty files',
+      usesFiles: 'named',
       exec: (args) => {
         if (!args.length) return error('touch: missing file operand')
         for (const name of args) touchOne(name)
@@ -168,6 +170,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       usage: 'rm <file>',
       description: 'Remove a file or directory (into the lvOS recycle bin)',
       completesEveryArg: true,
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: (args) => {
         const rawName = args.find((arg) => !arg.startsWith('-'))
@@ -213,6 +216,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       usage: 'reseed [path]',
       description: `Restore the site's own files (undoes your edits and deletions)`,
       examples: ['reseed blog/rebuilding-this-site.md', 'reseed blog', 'reseed   (restores every site file)'],
+      usesFiles: 'below',
       argCandidates: completePaths,
       exec: (args) => {
         const prefix = args[0] ? resolvePath(ctx.fsCwd.value, args[0]) : ''
@@ -230,6 +234,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       usage: 'cp <source> <dest>',
       description: 'Copy a file',
       completesEveryArg: true,
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: (args) => copyOrMove('cp', args)
     },
@@ -238,6 +243,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       usage: 'mv <source> <dest>',
       description: 'Move or rename a file',
       completesEveryArg: true,
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: (args) => copyOrMove('mv', args)
     },
@@ -245,12 +251,14 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'files',
       usage: 'vim <file>',
       description: 'A real modal editor. You can even quit it',
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: openVim
     },
     vi: {
       hidden: true,
       description: 'Alias for vim',
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: openVim
     },
@@ -258,6 +266,7 @@ export function createFileWriteCommands(ctx: TerminalContext): Record<string, Te
       category: 'files',
       usage: 'nano <file>',
       description: 'Edit a file, the friendly way',
+      usesFiles: 'named',
       argCandidates: completePaths,
       exec: (args) => {
         const name = args[0]

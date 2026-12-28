@@ -188,6 +188,7 @@ export function createShellCommands(ctx: TerminalContext): Record<string, Termin
         `echo 'fortune' >> hello.sh    (>> appends more lines)`,
         'sh hello.sh                   (runs it line by line; # comments and && work)'
       ],
+      usesFiles: 'named',
       argCandidates: (partial) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
       exec: (args) => {
         const name = args[0]

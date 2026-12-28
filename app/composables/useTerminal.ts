@@ -14,7 +14,8 @@ import { planLine, planRun } from '~/utils/terminal/planRun'
 import { shouldRunNext } from '~/utils/terminal/chain'
 import type { ChainOp, ChainSegment } from '~/utils/terminal/chain'
 import { writeFileAt, isGlob } from '~/utils/terminal/filesystem'
-import { wireTerminalStorage } from '~/utils/terminal/terminalStorage'
+import { seedBlogPosts, wireTerminalStorage } from '~/utils/terminal/terminalStorage'
+import { touchesPosts } from '~/utils/terminal/siteFs'
 import { paneOrder, canSplit, nextFocus, focusAfterClose } from '~/utils/terminal/panes'
 import type { SplitDir } from '~/utils/terminal/panes'
 import { greetingLine } from '~/utils/terminal/greeting'
@@ -309,10 +310,9 @@ export function useTerminal() {
   /**
    * Run one chain segment: parse/expand (pure), then execute with pipes,
    * redirect and the `| copy` sink. Returns whether the command succeeded
-   * (printed no error line) so chains can short-circuit; async commands
-   * resolve to their status.
+   * (printed no error line) so chains can short-circuit.
    */
-  const runSegment = (segment: string): boolean | Promise<boolean> => {
+  const runSegment = async (segment: string): Promise<boolean> => {
     runFailed = false
     const plan = planRun(segment, { env: ctx.env.value })
     const { name, args, pipeStages, toClipboard, toPager, redirectFile, append } = plan
@@ -329,9 +329,18 @@ export function useTerminal() {
     trackEvent(analyticsEvents.terminalCommand(name))
     tabCommand.value = name.toLowerCase()
 
+    // the posts start loading when the terminal opens, so the first command can
+    // be ahead of them
+    const readsPosts = command.usesFiles
+      && touchesPosts(ctx.fsCwd.value, args, { below: command.usesFiles === 'below', isGlob: ctx.isGlob })
+    if (readsPosts || (redirectFile && touchesPosts(ctx.fsCwd.value, [redirectFile]))) {
+      const done = spin('reading ~/blog ...')
+      await seedBlogPosts(ctx.files, ctx.fetchPosts)
+      done()
+    }
+
     if (!pipeStages.length && !redirectFile && !toClipboard && !toPager) {
-      const outcome = command.exec(args)
-      if (outcome instanceof Promise) return outcome.then(() => !runFailed)
+      await command.exec(args)
       return !runFailed
     }
 
@@ -387,18 +396,12 @@ export function useTerminal() {
       result.forEach((line) => (outerSink ? outerSink(line) : writeToPane(line)))
     }
     try {
-      const outcome = command.exec(args)
-      if (outcome instanceof Promise) {
-        return outcome.then(
-          () => { finish(); return !runFailed },
-          // a rejected async command must still release the capture sink, or the
-          // next queued command would write into this one's captured array
-          (err: unknown) => { sink = outerSink; throw err }
-        )
-      }
+      await command.exec(args)
       finish()
       return !runFailed
     } catch (err) {
+      // a failed command must still release the capture sink, or the next queued
+      // command would write into this one's captured array
       sink = outerSink
       throw err
     }

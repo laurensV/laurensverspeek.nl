@@ -8,6 +8,7 @@
 // visit. `reseed` (or the Settings danger zone) brings the originals back.
 
 import type { Filesystem } from '~/utils/terminal/filesystem'
+import { resolvePath } from '~/utils/terminal/filesystem'
 import type { MinimarkNode, MinimarkRoot } from '~/utils/terminalMarkdown'
 import { storageGetJson, storageSetJson, isStringArray } from '~/utils/safeStorage'
 import { reportStorageWrite } from '~/utils/terminal/storageHealth'
@@ -192,7 +193,7 @@ export function siteSeeds(): SeedMap {
     ].join('\n')
   }
 
-  // ~/blog exists immediately; the posts land when the async fetch resolves
+  // ~/blog exists immediately; the posts land once something shows the files
   seeds['blog'] = null
 
   // ~/cv
@@ -301,6 +302,25 @@ export function minimarkToMarkdown(body: unknown): string {
     }
   }
   return blocks.join('\n\n')
+}
+
+/**
+ * Whether a command given these arguments can come across the posts in ~/blog,
+ * so has to wait until they are there. `below` is for one that looks at
+ * everything under a directory instead of at the paths it was given.
+ */
+export function touchesPosts(
+  cwd: string,
+  args: string[],
+  opts: { below?: boolean, isGlob?: (arg: string) => boolean } = {}
+): boolean {
+  const names = args.filter((arg) => !arg.startsWith('-'))
+  if (!names.length && opts.below) return true
+  return (names.length ? names : ['.']).some((name) => {
+    if (opts.isGlob?.(name)) return true
+    const path = resolvePath(cwd, name)
+    return path === 'blog' || path.startsWith('blog/') || (path === '' && !!opts.below)
+  })
 }
 
 /** Blog posts → seeds under blog/<slug>.md, preferring the raw source. */

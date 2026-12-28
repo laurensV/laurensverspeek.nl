@@ -29,7 +29,11 @@ footer, overlay, the lvOS terminal window) shares its state via `useState`.
   flip the shared open flag (and queue a command to run on mount) without pulling
   the registry. Anything on a plain page that reads the terminal VFS
   (`useBlogOverrides`) restores it from storage itself, since the terminal may
-  never mount there. Lazy-mount focus trap: such a component mounts with its
+  never mount there. The blog posts in `~/blog` are the exception: reading them
+  starts Nuxt Content's SQLite engine (880 KB of wasm), so `seedBlogPosts` runs at
+  the first `useTerminal()` and not on a plain page. Keep `useTerminal()` and
+  client-side `queryCollection` out of anything a plain page mounts. A command that
+  sets `usesFiles` waits for the posts when its paths can lead to them. Lazy-mount focus trap: such a component mounts with its
   open flag ALREADY true, so an `immediate` watch's `nextTick` still resolves
   before the async component renders — both the overlay and the palette must
   (and do) poll their input ref briefly in `onMounted` or first-open typing and

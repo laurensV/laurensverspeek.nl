@@ -98,7 +98,9 @@ useJsonLd({
   ]
 })
 
-const { open } = useTerminal()
+// only the launcher: useTerminal() brings the command registry and the blog
+// database to a page that needs neither
+const { open } = useTerminalLauncher()
 const { text: role } = useTypewriter(profile.roles)
 </script>
 

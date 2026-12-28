@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applySeeds, reapplySeeds, siteSeeds, blogSeeds, restoreSeeds, hasSeedsUnder, isSysPath, markSeedsDeleted, minimarkToMarkdown } from '~/utils/terminal/siteFs'
+import { applySeeds, reapplySeeds, siteSeeds, blogSeeds, restoreSeeds, hasSeedsUnder, isSysPath, markSeedsDeleted, minimarkToMarkdown, touchesPosts } from '~/utils/terminal/siteFs'
 import { pathCandidates, stripSysNodes } from '~/utils/terminal/filesystem'
 import type { Filesystem } from '~/utils/terminal/filesystem'
 
@@ -107,6 +107,29 @@ describe('stripSysNodes', () => {
       'blog/post.md': { dir: false, content: 'seed', sys: true }
     })
     expect(Object.keys(stripped)).toEqual(['mine.txt'])
+  })
+})
+
+describe('touchesPosts', () => {
+  it('is true for a path in ~/blog, from wherever it is named', () => {
+    expect(touchesPosts('', ['blog/post.md'])).toBe(true)
+    expect(touchesPosts('', ['-l', 'blog'])).toBe(true)
+    expect(touchesPosts('about', ['../blog/post.md'])).toBe(true)
+    expect(touchesPosts('blog', ['post.md'])).toBe(true)
+    expect(touchesPosts('blog', [])).toBe(true)
+  })
+
+  it('leaves commands about other files alone', () => {
+    expect(touchesPosts('', [])).toBe(false)
+    expect(touchesPosts('', ['notes.txt', 'blogroll.txt'])).toBe(false)
+    expect(touchesPosts('blog', ['~/notes.txt'])).toBe(false)
+  })
+
+  it('counts a pattern, and everything below home for a command that walks it', () => {
+    expect(touchesPosts('', ['b*'], { isGlob: (arg) => arg.includes('*') })).toBe(true)
+    expect(touchesPosts('', ['~'], { below: true })).toBe(true)
+    expect(touchesPosts('about', [], { below: true })).toBe(true)
+    expect(touchesPosts('', ['about'], { below: true })).toBe(false)
   })
 })
 

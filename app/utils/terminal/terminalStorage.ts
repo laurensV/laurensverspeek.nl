@@ -13,21 +13,22 @@ import type { TerminalContext } from './types'
 // composable stays about the interpreter. These module flags fire once per
 // visit across every useTerminal() caller.
 let fsInited = false
+let postsSeeded: Promise<void> | null = null
 let warnedStorageFull = false
 let wiredSync = false
 
 /**
  * Restore the home filesystem from storage (and keep saving it), then seed the
- * site's pages and blog posts as sys nodes. Runs exactly once per app lifetime.
+ * site's pages as sys nodes. Runs exactly once per app lifetime.
  *
  * This is called BOTH from a client plugin on every page (see
  * `plugins/terminalFs.client.ts`) and from the terminal when it opens: the
  * terminal overlay is lazily mounted now, so without the plugin a plain blog
- * page would have an empty VFS — breaking blog overrides, `reseed` and the
- * Files app, all of which read this shared state directly. Only the FS lives
- * here; aliases/env stay with the terminal (they only matter once it's open).
+ * page would have an empty VFS — breaking blog overrides, which read this shared
+ * state directly. Only the FS lives here; aliases/env stay with the terminal
+ * (they only matter once it's open), and so do the posts (see seedBlogPosts).
  */
-export function initTerminalFs(fetchPosts: () => Promise<SeedablePost[]>): void {
+export function initTerminalFs(): void {
   if (fsInited) return
   fsInited = true
 
@@ -43,16 +44,29 @@ export function initTerminalFs(fetchPosts: () => Promise<SeedablePost[]>): void 
     persist: (fs) => saveFs(fs)
   })
 
-  if (import.meta.client) {
-    files.value = applySeeds(files.value, siteSeeds())
-    void fetchPosts()
-      .then((posts) => {
-        files.value = applySeeds(files.value, blogSeeds(posts))
-      })
-      .catch(() => {
-        fsInited = false // let a later caller retry the posts
-      })
-  }
+  if (import.meta.client) files.value = applySeeds(files.value, siteSeeds())
+}
+
+/**
+ * Put the blog posts in ~/blog, once per app lifetime. Fetching them downloads
+ * and starts Nuxt Content's SQLite engine (880 KB of wasm), so this belongs to
+ * whatever shows the files — the terminal, the palette, lvOS — and never to a
+ * plain page. Resolves when the posts are in, or when they can't be had: then
+ * the next caller tries again.
+ */
+export function seedBlogPosts(
+  files: Ref<Filesystem>,
+  fetchPosts: () => Promise<SeedablePost[]>
+): Promise<void> {
+  if (!import.meta.client) return Promise.resolve()
+  postsSeeded ??= fetchPosts()
+    .then((posts) => {
+      files.value = applySeeds(files.value, blogSeeds(posts))
+    })
+    .catch(() => {
+      postsSeeded = null
+    })
+  return postsSeeded
 }
 
 /**
@@ -71,7 +85,8 @@ export function wireTerminalStorage(
   deps: { identityName: Ref<string>, cwd: Ref<string> }
 ): void {
   // restore + seed the home filesystem (shared with the client plugin, wires once)
-  initTerminalFs(ctx.fetchPosts)
+  initTerminalFs()
+  void seedBlogPosts(ctx.files, ctx.fetchPosts)
 
   // aliases and exported env vars get the same treatment
   persistState(ctx.aliases, 'terminal-aliases', {

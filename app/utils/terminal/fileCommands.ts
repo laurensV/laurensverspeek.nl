@@ -107,6 +107,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
       usage: 'cat <file…>',
       description: 'Read a file (blog posts and projects are files too)',
       completesEveryArg: true,
+      usesFiles: 'named',
       argCandidates: (partial) => [
         ...pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
         ...(partial.includes('/') ? [] : [...projects.map((p) => p.slug), ...postSlugCandidates()])
@@ -190,6 +191,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
       usage: 'ls [-l] [dir|pattern…]',
       description: 'List a directory (the current one by default)',
       completesEveryArg: true,
+      usesFiles: 'named',
       argCandidates: (partial) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
       exec: (args) => {
         const long = args.includes('-l') || args.includes('-la') || args.includes('-al')
@@ -206,6 +208,7 @@ export function createFileCommands(ctx: TerminalContext): Record<string, Termina
     tail: {
       usage: 'tail [-n N] [-f] <file>',
       description: 'Show the end of a file (-f follows it live)',
+      usesFiles: 'named',
       argCandidates: (partial) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial),
       exec: (args) => {
         const follow = args.includes('-f')

@@ -28,11 +28,8 @@ test('the site pages are real folders, and editing a blog post changes the site'
   await run(page, 'ls')
   await expect(out).toContainText('blog/')
   await expect(out).toContainText('about/')
-  // blog posts arrive from the content layer — poll until they land
-  await expect(async () => {
-    await run(page, 'ls blog')
-    await expect(out).toContainText('rebuilding-this-site.md')
-  }).toPass({ timeout: 15000 })
+  await run(page, 'ls blog')
+  await expect(out).toContainText('rebuilding-this-site.md')
   // cat reads the actual markdown source, frontmatter and all
   await run(page, 'cat blog/rebuilding-this-site.md')
   await expect(out).toContainText('title:')
@@ -60,6 +57,56 @@ test('the site pages are real folders, and editing a blog post changes the site'
   await page.keyboard.press('Escape')
   await expect(page.locator('.post-edited-note')).toHaveCount(0)
   await expect(page.locator('.post-body')).not.toContainText('hijacked by the shell')
+})
+
+test.describe('without the service worker', () => {
+  // it answers from its own cache, where a test can't hold a request back
+  test.use({ serviceWorkers: 'block' })
+
+  test('the blog database only loads once something shows the files, and commands wait for it', async ({ page }) => {
+    const database: string[] = []
+    page.on('request', (request) => {
+      if (/sqlite3|sql_dump/.test(request.url())) database.push(request.url())
+    })
+    // a post edited earlier shows without the database
+    await page.goto('/')
+    await page.evaluate(() => localStorage.setItem('lv-terminal-fs', JSON.stringify({
+      'blog/git-merge-vs-rebase.md': { dir: false, content: '# my own version' }
+    })))
+    await page.goto('/blog/git-merge-vs-rebase')
+    await expect(page.locator('.post-body')).toContainText('my own version')
+    // nor does walking around the site need it
+    for (const path of ['/blog', '/', '/projects', '/about']) {
+      await page.goto(path)
+      await page.locator('html[data-theme]').waitFor()
+      await page.waitForLoadState('load')
+      await page.waitForTimeout(500)
+    }
+    await page.locator('.nav-links a[href="/blog"]').click()
+    await page.locator('.blog-link').first().click()
+    await expect(page.locator('.post-body')).toBeVisible()
+    expect(database).toEqual([])
+
+    // a slow connection: the first commands are there before the posts are
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.context().route(/sql_dump/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await pressTerminalKey(page)
+    const out = page.locator('.terminal-output')
+    await run(page, 'ls')
+    await expect(out).toContainText('projects/')
+    await run(page, 'ls blog')
+    await expect(page.locator('.terminal-spinner')).toContainText('reading ~/blog')
+    release()
+    await expect(out).toContainText('rebuilding-this-site.md')
+    // the edit made earlier is still the visitor's
+    await run(page, 'cat blog/git-merge-vs-rebase.md')
+    await expect(out).toContainText('# my own version')
+    expect(database.length).toBeGreaterThan(0)
+  })
 })
 
 test('cd - and pushd/popd remember directories', async ({ page }) => {

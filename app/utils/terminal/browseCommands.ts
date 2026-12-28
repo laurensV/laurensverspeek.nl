@@ -148,6 +148,7 @@ export function createBrowseCommands(ctx: TerminalContext): Record<string, Termi
       category: 'files',
       usage: 'tree [dir]',
       description: 'Draw the filesystem as a tree (site pages and your files)',
+      usesFiles: 'below',
       argCandidates: (partial) => pathCandidates(ctx.files.value, ctx.fsCwd.value, partial, { dirsOnly: true }),
       exec: (args) => {
         // resolve against the cwd, exactly like ls/cd/cat do

@@ -1,14 +1,10 @@
 import { initTerminalFs } from '~/utils/terminal/terminalStorage'
 
-// The terminal overlay is lazily mounted now, so the VFS restore + site/blog
-// seeding it used to trigger on every page (when it was always mounted) no
-// longer happens on a plain page. This plugin runs that init on every client
-// page load — cheap (no command registry, just the filesystem) — so blog
-// overrides, `reseed` and the Files app find a complete, seeded filesystem
-// whether or not the terminal is ever opened. It wires exactly once per app
-// lifetime (shared guard with the terminal's own call).
-export default defineNuxtPlugin((nuxtApp) => {
-  initTerminalFs(() =>
-    nuxtApp.runWithContext(() => queryCollection('blog').order('date', 'DESC').all())
-  )
+// The terminal overlay is lazily mounted, so a plain page can't count on it to
+// restore the home filesystem. This plugin does that on every page load: the
+// visitor's own files (blog overrides among them) and the site's pages, both
+// without a request. The blog posts are not included, because reading them
+// starts Nuxt Content's SQLite engine; useTerminal() brings those in.
+export default defineNuxtPlugin(() => {
+  initTerminalFs()
 })
