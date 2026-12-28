@@ -1,5 +1,7 @@
 import { execSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { pgp, sshKey } from './app/data/pgp'
+import { OFFLINE_FILES, offlineManifest } from './scripts/offline-files.mjs'
 
 // baked into the footer's build stamp; the hash links into the terminal's git
 // command. --short=7 is load-bearing, like the changelog's --abbrev=7: plain
@@ -126,12 +128,11 @@ export default defineNuxtConfig({
     strategies: 'buildSW',
     buildSW: {
       swSrc: 'app/sw.ts',
-      // include wasm so Nuxt Content's SQLite engine (_nuxt/sqlite3*.wasm) is
-      // precached — without it a cold offline launch can't run client-side
-      // content queries (palette blog search, terminal `blog`, latest-posts)
-      globPatterns: ['**/*.{js,css,html,png,svg,ico,txt,xml,wasm}'],
-      // only the browser's install dialog shows these
-      globIgnores: ['**/pwa-screenshot-*']
+      // what every new visitor downloads in the background: the main pages with
+      // the scripts and styles they start with. All the rest is kept once it has
+      // been opened (the rules in app/sw.ts)
+      globPatterns: OFFLINE_FILES,
+      manifestTransforms: [offlineManifest(fileURLToPath(new URL('.output/public', import.meta.url)))]
     }
   },
 

@@ -356,6 +356,41 @@ test('a stopped worker still answers offline, also for a filtered list', async (
   }
 })
 
+test('offline: the main pages open, and so does what was opened before', async ({ page, context }) => {
+  const port = 4175
+  const at = (path: string) => `http://localhost:${port}${path}`
+  const server = spawn('node', ['scripts/serve-static.mjs'], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' })
+  const kept = (path: string) => page.evaluate(async (url) => !!await caches.match(url, { ignoreVary: true }), at(path))
+  try {
+    await expect(async () => {
+      expect((await page.request.get(at('/'))).ok()).toBe(true)
+    }).toPass()
+    // the first page of a first visit, then one through a link
+    await page.goto(at('/museum'))
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 20000 })
+    await expect.poll(() => kept('/museum')).toBe(true)
+    await page.locator('.nav-link', { hasText: 'blog' }).click()
+    await page.locator('.blog-entry', { hasText: 'merge vs rebase' }).locator('a').first().click()
+    await expect(page).toHaveURL(/git-merge-vs-rebase$/)
+    await expect.poll(() => kept('/blog/git-merge-vs-rebase')).toBe(true)
+    server.kill()
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('ServiceWorker.enable')
+    await cdp.send('ServiceWorker.stopAllWorkers')
+    for (const path of ['/', '/about', '/projects', '/blog', '/contact', '/cv', '/museum', '/blog/git-merge-vs-rebase']) {
+      await page.goto(at(path))
+      await expect(page.locator('h1').first(), path).toBeVisible()
+      // alive, not only the html: the clock in the status bar runs
+      await expect(page.locator('.status-bar'), path).toContainText(/\d\d:\d\d/)
+      await expect(page.locator('.error-code'), path).toHaveCount(0)
+    }
+    await page.goto(at('/life'))
+    await expect(page.locator('body')).toContainText('no uplink')
+  } finally {
+    server.kill()
+  }
+})
+
 test('closing a modal leaves the page where it was, with reduced motion too', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')

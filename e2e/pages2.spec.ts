@@ -51,8 +51,10 @@ test('the service worker precaches the no-uplink offline fallback', async ({ pag
   const sw = await (await request.get('/sw.js')).text()
   expect(sw).toMatch(/fallbackURL:["'`]\/offline["'`]/)
   expect(sw).toMatch(/\{url:["'`]offline["'`],revision/)
-  // Nuxt Content's SQLite engine, for client-side queries offline
-  expect(sw).toMatch(/url:["'`]_nuxt\/sqlite3[^"'`]*\.wasm["'`]/)
+  // the main pages, and not the megabytes behind all the others
+  expect(sw).toMatch(/\{url:["'`]about["'`],revision/)
+  expect(sw).toMatch(/url:["'`]fonts\/inter-latin\.woff2["'`]/)
+  expect(sw).not.toMatch(/url:["'`]([^"'`]*\.wasm|og\/|changelog)/)
   // the time machine's fetch listener has to be registered before Workbox's
   const timeMachine = sw.search(/importScripts\(["'`]\/sw-timemachine\.js["'`]\)/)
   expect(timeMachine).toBeGreaterThan(-1)
@@ -614,4 +616,26 @@ test('a phone gets no keyboard tips, and quick keys that can be read', async ({ 
   ])
   expect(cut).toEqual([])
   await context.close()
+})
+
+test('fonts come from the site itself', async ({ page }) => {
+  const elsewhere: string[] = []
+  page.on('request', (request) => {
+    if (/google|gstatic/.test(request.url())) elsewhere.push(request.url())
+  })
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', '')).sort()))
+    .toEqual(expect.arrayContaining(['Inter', 'JetBrains Mono']))
+  expect(elsewhere).toEqual([])
+})
+
+test('the 404 page fits on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/totally-missing-page')
+  const input = page.locator('.error-input')
+  await expect(input).toBeVisible()
+  const box = (await input.boundingBox())!
+  const shell = (await page.locator('.error-shell').boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(shell.x + shell.width)
 })

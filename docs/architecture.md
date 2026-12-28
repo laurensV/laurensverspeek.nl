@@ -129,6 +129,16 @@ that auto-travels on load. The PWA install prompt is shared too: `usePwaInstall`
 holds the deferred `beforeinstallprompt` so both the install chip and the
 terminal `install` command fire the same native prompt.
 
+## Styles & fonts
+
+`app/assets/scss/global.scss` loads only the parts of Bulma that the site uses
+(190 KB instead of 650 KB) and writes each theme out once, for `data-theme` on
+`<html>`. A Bulma class that seems to do nothing is probably from a part that is
+not loaded: add its `@use` there. The two typefaces are variable fonts in
+`public/fonts`, declared in `_fonts.scss`; nothing is fetched from Google.
+`.for-keys` and `.for-touch` show a hint only with a keyboard or only on a touch
+screen.
+
 ## SEO & structured data
 
 The site is statically generated, so all meta is baked at build. Every page
@@ -143,10 +153,15 @@ pruned) by `scripts/generate-og.mjs`, rasterized to PNG at build. JSON-LD
 The sitemap and RSS are prerendered server routes.
 
 The site is a PWA (`@vite-pwa/nuxt`, `registerType: 'autoUpdate'`). There is ONE
-service worker, `app/sw.ts`, built to `/sw.js`: Workbox precaches the whole
-build (including the Nuxt Content SQLite `wasm`, so client-side content queries
-work offline) and `importScripts` the Time Machine SW
-(`public/sw-timemachine.js`) into it — no second registration. Navigations are NetworkFirst with a capped runtime cache, falling
+service worker, `app/sw.ts`, built to `/sw.js`. It `importScripts` the Time
+Machine SW (`public/sw-timemachine.js`) — no second registration. Workbox
+precaches only the main pages with the scripts and styles they start with, plus
+the fonts (`scripts/offline-files.mjs`: about 1.3 MB instead of the 8 MB of the
+whole build). Everything else — other pages, the terminal, the lvOS apps, the
+content database — is kept once it was opened; `plugins/offlinePages.client.ts`
+tells the worker about pages it cannot see pass (the first visit, and pages
+opened through a link). A new version first moves the scripts of the old one to
+the runtime cache, so that kept pages still find theirs. Navigations are NetworkFirst with a capped runtime cache, falling
 back to a self-contained `/offline` page (with a pocket snake) when both network
 and cache miss. The manifest `<link>` itself is emitted by `<NuxtPwaManifest />`
 in `app.vue` — the module does NOT inject it on its own, and without it nothing
