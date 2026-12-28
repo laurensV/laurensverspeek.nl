@@ -18,7 +18,7 @@
     "test": "vitest run",
     "og": "node scripts/generate-og.mjs",
     "pregenerate": "node scripts/fetch-github.mjs && node scripts/generate-og.mjs",
-    "postgenerate": "node scripts/postgenerate.mjs",
+    "postgenerate": "node scripts/flat-pages.mjs && node scripts/postgenerate.mjs",
     "resume": "node scripts/postgenerate.mjs --only=resume",
     "test:e2e": "playwright test",
     "test:relay": "node scripts/relay-check.mjs",

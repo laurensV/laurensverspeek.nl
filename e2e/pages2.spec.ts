@@ -320,6 +320,26 @@ test('the boss key hides everything behind a spreadsheet until Esc', async ({ pa
   await page.keyboard.press('Escape')
 })
 
+test('every address in the sitemap and the feed answers without a redirect', async ({ request }) => {
+  const paths = new Set<string>()
+  for (const [file, tag] of [['/sitemap.xml', 'loc'], ['/rss.xml', 'link']] as const) {
+    const xml = await (await request.get(file)).text()
+    for (const [, path] of xml.matchAll(new RegExp(`<${tag}>https://laurensverspeek\\.nl([^<]*)</${tag}>`, 'g'))) {
+      paths.add(path || '/')
+    }
+  }
+  expect(paths.size).toBeGreaterThan(20)
+  for (const path of paths) {
+    const page = await request.get(path, { maxRedirects: 0 })
+    expect(page.status(), path).toBe(200)
+    const html = await page.text()
+    // an address without a page of its own gets the empty shell, which has no canonical
+    expect(html, path).toContain(`<link rel="canonical" href="https://laurensverspeek.nl${path}">`)
+    // the form with a slash is what the site served before: old links keep working
+    if (path !== '/') expect(await (await request.get(`${path}/`, { maxRedirects: 0 })).text(), path).toBe(html)
+  }
+})
+
 test('top-level pages carry their own OG cards', async ({ page }) => {
   for (const path of ['/about', '/museum', '/changelog']) {
     await page.goto(path)

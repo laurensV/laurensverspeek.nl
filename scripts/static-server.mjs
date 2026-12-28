@@ -46,7 +46,6 @@ const tryFile = async (path) => {
   try {
     const s = await stat(path)
     if (s.isFile()) return path
-    if (s.isDirectory()) return tryFile(join(path, 'index.html'))
   } catch { /* not found */ }
   return null
 }
@@ -64,12 +63,21 @@ export function createStaticServer(root) {
     }
     const candidate = join(root, url)
 
-    // resolve the file, or fall back through index.html → 200.html SPA shell.
-    // Extensionless paths also try `<path>.html` — GitHub Pages' clean-URL
-    // behavior, which the service worker's precache manifest relies on.
-    let file = await tryFile(candidate)
-    if (!file && !extname(url)) file = await tryFile(join(candidate, 'index.html'))
-    if (!file && !extname(url)) file = await tryFile(`${candidate}.html`)
+    // the same order as GitHub Pages: the file itself, then `<path>.html`, then a
+    // redirect to the folder. Only a path with a slash gets the folder's index.html.
+    // Anything else falls back to the 200.html SPA shell.
+    let file = await tryFile(url.endsWith('/') ? join(candidate, 'index.html') : candidate)
+    if (!file && !url.endsWith('/')) {
+      file = await tryFile(`${candidate}.html`)
+      if (!file && await tryFile(join(candidate, 'index.html'))) {
+        const [path = '', query] = (req.url ?? '/').split('?')
+        res.statusCode = 301
+        // one slash at the start: //host would be another site
+        res.setHeader('location', `${path.replace(/^\/+/, '/')}/${query ? `?${query}` : ''}`)
+        res.end()
+        return
+      }
+    }
     if (!file) file = join(root, '200.html')
 
     try {

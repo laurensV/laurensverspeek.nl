@@ -39,6 +39,8 @@ Pages and components render from central data modules; edit these rather than ha
 
 **Server routes**: `server/routes/rss.xml.ts` and `sitemap.xml.ts` are prerendered at generate time (listed in `nitro.prerender.routes`) — they only run at build, not at runtime.
 
+**Page addresses** have no slash at the end (`/about`): canonical links, og:url, the sitemap, the feed and internal links all use that form. `scripts/flat-pages.mjs` (postgenerate) copies every `about/index.html` to `about.html`, so GitHub Pages answers `/about` without a redirect and `/about/` keeps working. `scripts/static-server.mjs` resolves paths in the same order as GitHub Pages.
+
 **Optional integrations** (off by default, enabled via env vars at build time):
 - `NUXT_PUBLIC_GOATCOUNTER=<code>` — analytics (`app/plugins/analytics.client.ts`, `useAnalytics.ts`); terminal commands emit anonymous usage events
 - `NUXT_PUBLIC_CURSORS_WS=wss://…` — live visitor cursors (`LiveCursors.vue`); `realtime/cursors-server.mjs` is a standalone Node WebSocket relay, not part of the Nuxt build

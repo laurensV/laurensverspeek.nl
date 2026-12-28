@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AddressInfo } from 'node:net'
 import { TYPES, createStaticServer } from '../scripts/static-server.mjs'
@@ -33,6 +35,32 @@ describe('static-server', () => {
       expect((await fetch(`${base}/robots.txt`)).status).toBe(200)
     } finally {
       server.close()
+    }
+  })
+
+  it('resolves pages in the order GitHub Pages does', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'static-server-'))
+    mkdirSync(join(root, 'both'))
+    mkdirSync(join(root, 'folder'))
+    writeFileSync(join(root, 'both.html'), 'both.html')
+    writeFileSync(join(root, 'both/index.html'), 'both/index.html')
+    writeFileSync(join(root, 'folder/index.html'), 'folder/index.html')
+    writeFileSync(join(root, '200.html'), 'shell')
+    const server = createStaticServer(root)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const text = async (path: string) => (await fetch(`${base}${path}`)).text()
+    try {
+      expect(await text('/both')).toBe('both.html')
+      expect(await text('/both/')).toBe('both/index.html')
+      const redirect = await fetch(`${base}/folder?tag=vue`, { redirect: 'manual' })
+      expect(redirect.status).toBe(301)
+      expect(redirect.headers.get('location')).toBe('/folder/?tag=vue')
+      expect(await text('/folder/')).toBe('folder/index.html')
+      expect(await text('/missing')).toBe('shell')
+    } finally {
+      server.close()
+      rmSync(root, { recursive: true })
     }
   })
 })

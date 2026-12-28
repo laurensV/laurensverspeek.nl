@@ -10,8 +10,8 @@
 
 <script setup lang="ts">
 // A self-referential canonical on every page: search engines get one declared
-// URL per route (og:url alone isn't a canonical). Trailing slashes are trimmed
-// to match the clean-URL static output.
+// URL per route (og:url alone isn't a canonical). Trailing slashes are trimmed:
+// /about and /about/ both answer (scripts/flat-pages.mjs), /about is the address.
 const route = useRoute()
 useHead({
   link: [{
