@@ -240,8 +240,11 @@ test('project filters narrow the grid', async ({ page }) => {
   // leaving cards are display:none during the transition, so count only visible
   const visible = page.locator('.project-card:visible')
   const all = await visible.count()
-  await page.locator('.filter-flag', { hasText: '--work' }).click()
-  await expect.poll(() => visible.count()).toBeLessThan(all)
+  // a click before hydration does nothing
+  await expect(async () => {
+    await page.locator('.filter-flag', { hasText: '--work' }).click()
+    await expect.poll(() => visible.count(), { timeout: 1500 }).toBeLessThan(all)
+  }).toPass()
   expect(await visible.count()).toBeGreaterThan(0)
 })
 

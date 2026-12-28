@@ -13,12 +13,14 @@
             {{ formatDate(override?.date || post.date) }} · {{ readingTime }} min read
             <template v-if="updatedDate"> · <span class="post-updated" title="last edited">updated {{ formatDate(updatedDate) }}</span></template>
             <template v-if="post.tags?.length">
-              · <span
+              · <NuxtLink
                 v-for="tag in post.tags"
                 :key="tag"
                 class="mr-1 post-tag"
+                :to="{ path: '/blog', query: { tag } }"
+                :title="`all posts tagged #${tag}`"
                 :style="{ '--tag-h': tagHue(tag) }"
-              >#{{ tag }}</span>
+              >#{{ tag }}</NuxtLink>
             </template>
             · <button class="post-share" :class="{ 'is-shared': shared }" @click="share">
               {{ shared ? 'copied ✓' : '[share]' }}
@@ -201,7 +203,17 @@ usePostEnhancements(bodyRef)
 }
 
 .post-tag {
+  // taller than the text, for thumbs, without spreading the lines
+  display: inline-block;
+  padding-block: 0.4rem;
+  margin-block: -0.4rem;
   color: hsl(var(--tag-h, 44), 45%, 52%);
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 // the "you edited this" banner for terminal-overridden posts

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { pressTerminalKey } from './helpers'
+import { openPalette, pressTerminalKey } from './helpers'
 
 test('subpages emit BreadcrumbList structured data matching the trail', async ({ page }) => {
   await page.goto('/blog/rebuilding-this-site')
@@ -244,7 +244,7 @@ test('the retro hit counter stays hidden when analytics is not configured', asyn
 
 test('/stats explains itself when analytics is not configured', async ({ page }) => {
   await page.goto('/stats')
-  await expect(page.locator('.stats-off')).toContainText('analytics is not enabled on this build')
+  await expect(page.locator('.stats-off')).toContainText('visitors are not being counted')
 })
 
 test('the published keys are served and surfaced', async ({ page, request }) => {
@@ -547,4 +547,71 @@ test('the typed role never pushes the hero around', async ({ page }) => {
     return oneLine
   })
   expect(fits).toBe(true)
+})
+
+test('a tag in a post opens the list of posts with that tag', async ({ page }) => {
+  await page.goto('/blog/git-merge-vs-rebase')
+  await page.locator('.post-tag', { hasText: '#workflow' }).click()
+  await expect(page).toHaveURL(/\/blog\?tag=workflow$/)
+  await expect(page.locator('.blog-entry')).toHaveCount(1)
+})
+
+test('the palette leaves out pages that have nothing to show', async ({ page }) => {
+  await page.goto('/')
+  await openPalette(page)
+  await page.fill('.palette-input', 'stat')
+  await expect(page.locator('.palette-item').first()).toBeVisible()
+  await expect(page.locator('.palette-label', { hasText: /^(Stats|Status)$/ })).toHaveCount(0)
+  await page.goto('/status')
+  await expect(page.getByTestId('status-banner')).toContainText('switched off at the moment')
+})
+
+test('without a mail app the contact message can be copied or opened in Gmail', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/contact')
+  const input = page.locator('.contact-input')
+  // answers typed before hydration would be lost: wait for the live clock
+  await expect(page.locator('.lt-clock')).not.toHaveText('--:--')
+  for (const answer of ['Ada', '', 'Hello there', 'Y']) {
+    await input.fill(answer)
+    await input.press('Enter')
+  }
+  await expect(page.getByRole('link', { name: 'open in Gmail' })).toHaveAttribute('href', /su=Hello%20from%20Ada&body=Hello%20there/)
+  await page.getByRole('button', { name: 'copy message' }).click()
+  await expect(page.getByRole('button', { name: 'copied!' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Subject: Hello from Ada')
+})
+
+test('a phone loads small project images and no hover pictures', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  const page = await context.newPage()
+  const images: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/img/projects/')) images.push(request.url())
+  })
+  await page.goto('/projects')
+  await page.locator('.project-card').nth(4).scrollIntoViewIfNeeded()
+  await expect.poll(() => images.length).toBeGreaterThan(3)
+  expect(images.filter((url) => !url.endsWith('-800.webp') || url.includes('hover'))).toEqual([])
+  await context.close()
+})
+
+test('a phone gets no keyboard tips, and quick keys that can be read', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('.hero-hint kbd').first()).toBeHidden()
+  await expect(page.locator('.terminal-hint')).toContainText('tap here')
+  await expect(page.locator('.terminal-hint kbd')).toBeHidden()
+  const row = page.locator('.terminal-quickkeys')
+  await expect(async () => {
+    await page.locator('.mobile-nav-item', { hasText: 'terminal' }).tap()
+    await expect(row).toBeVisible({ timeout: 1500 })
+  }).toPass()
+  const cut = await row.evaluate((el) => [
+    ...(el.scrollWidth > el.clientWidth ? ['the row'] : []),
+    ...[...el.children].filter((key) => key.scrollWidth > key.clientWidth).map((key) => key.textContent)
+  ])
+  expect(cut).toEqual([])
+  await context.close()
 })
