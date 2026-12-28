@@ -223,14 +223,14 @@ export default defineNuxtConfig({
         {
           name: 'description',
           content:
-            'Laurens Verspeek — full-stack developer & blockchain engineer. Co-founder of Nosana and Effect.AI.'
+            'Laurens Verspeek — full-stack developer & blockchain engineer. Head of Development at Nosana, co-founder of Effect.AI.'
         },
         { name: 'theme-color', content: '#ffba00' },
         { property: 'og:title', content: 'Laurens Verspeek' },
         {
           property: 'og:description',
           content:
-            'Full-stack developer & blockchain engineer. Co-founder of Nosana and Effect.AI.'
+            'Full-stack developer & blockchain engineer. Head of Development at Nosana, co-founder of Effect.AI.'
         },
         { property: 'og:type', content: 'website' },
         { property: 'og:url', content: 'https://laurensverspeek.nl' },

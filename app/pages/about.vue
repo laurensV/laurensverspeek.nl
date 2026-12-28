@@ -51,7 +51,7 @@ import { profile } from '~/data/profile'
 const ogImage = `${SITE_URL}/og/page-about.png`
 useSeo({
   title: 'About — Laurens Verspeek',
-  description: 'About Laurens Verspeek — full-stack developer and blockchain engineer, co-founder of Nosana and Effect.AI. The story, skills and timeline behind the work.',
+  description: 'About Laurens Verspeek — full-stack developer and blockchain engineer, Head of Development at Nosana and co-founder of Effect.AI. The story, skills and timeline behind the work.',
   path: '/about',
   image: ogImage,
   ogTitle: 'About Laurens'
